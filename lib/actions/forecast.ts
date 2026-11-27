@@ -7,13 +7,25 @@ import { listAllAccounts } from "@/lib/db/queries/accounts";
 import { getCardById } from "@/lib/db/queries/cards";
 import { listAllCategories } from "@/lib/db/queries/categories";
 import {
+  getForecastData,
   invalidateForecastCache,
   saveForecastPreferences,
   simulateForecast,
+  simulateScenario,
   type ForecastDraftInput,
+  type ForecastScenarioInput,
+  type ForecastScenarioResult,
 } from "@/lib/db/queries/forecast";
-import { causasDoPeriodo, encontrarRecuperacao } from "@/lib/finance/forecast";
-import { idSchema, isoDateSchema } from "@/lib/validation/common";
+import {
+  causasDoPeriodo,
+  encontrarRecuperacao,
+  gruposDoSimulador,
+} from "@/lib/finance/forecast";
+import {
+  idSchema,
+  isoDateSchema,
+  monthKeySchema,
+} from "@/lib/validation/common";
 
 export type ForecastActionResult = { ok: true } | { ok: false; error: string };
 
@@ -206,4 +218,155 @@ export async function simulateForecastAction(
       maxParcela,
     },
   };
+}
+
+const scenarioSchema = z.object({
+  compra: z
+    .object({
+      valor: z
+        .number()
+        .int("Use centavos inteiros")
+        .positive("Informe o valor da compra")
+        .max(999_999_999_99, "Valor muito alto"),
+      parcelas: z
+        .number()
+        .int("Número de parcelas inválido")
+        .min(1, "Informe o número de parcelas")
+        .max(60, "Máximo de 60 parcelas"),
+      data: isoDateSchema,
+      contaId: idSchema.nullable(),
+      cartaoId: idSchema.nullable(),
+      categoriaId: idSchema.nullable(),
+    })
+    .refine((compra) => Boolean(compra.contaId) !== Boolean(compra.cartaoId), {
+      message: "Escolha a conta ou o cartão da compra.",
+      path: ["contaId"],
+    })
+    .nullable(),
+  salario: z
+    .object({
+      grupoId: z.string().min(1, "Receita inválida").max(120),
+      modo: z.enum(["valor", "percentual"]),
+      valor: z
+        .number()
+        .int("Use um valor inteiro")
+        .positive("Informe o aumento")
+        .max(999_999_999_99, "Valor muito alto"),
+      inicio: monthKeySchema,
+    })
+    .nullable(),
+  reajuste: z
+    .object({
+      percentual: z
+        .number()
+        .int("Use um percentual inteiro")
+        .min(1, "Informe o percentual")
+        .max(1000, "O percentual máximo é 1000%"),
+      despesaIds: z.array(z.string().min(1).max(200)).max(200),
+      budgetIds: z.array(idSchema).max(200),
+    })
+    .nullable(),
+});
+
+export type ForecastScenarioActionResult =
+  | { ok: true; result: ForecastScenarioResult }
+  | { ok: false; error: string };
+
+export async function simulateScenarioAction(
+  input: ForecastScenarioInput,
+): Promise<ForecastScenarioActionResult> {
+  const user = await requireUser();
+  const parsed = scenarioSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Simulação inválida.",
+    };
+  }
+
+  const cenario = parsed.data;
+  if (!cenario.compra && !cenario.salario && !cenario.reajuste) {
+    return { ok: false, error: "Escolha ao menos uma simulação." };
+  }
+
+  const data = getForecastData(user.workspaceId, user.id);
+  const eventos = data.projection.entrada.eventos;
+  const escopo = new Set(data.contas.map((conta) => conta.id));
+  const grupos = gruposDoSimulador(eventos, escopo);
+
+  if (cenario.compra) {
+    const accounts = new Set(
+      listAllAccounts(user.workspaceId).map((account) => account.id),
+    );
+    if (cenario.compra.contaId) {
+      if (!accounts.has(cenario.compra.contaId)) {
+        return { ok: false, error: "Conta inválida para este workspace." };
+      }
+      if (!data.prefs.contas.includes(cenario.compra.contaId)) {
+        return {
+          ok: false,
+          error: "A conta escolhida não está no escopo da previsão.",
+        };
+      }
+    }
+    if (cenario.compra.cartaoId) {
+      const card = getCardById(user.workspaceId, cenario.compra.cartaoId);
+      if (!card) {
+        return { ok: false, error: "Cartão inválido para este workspace." };
+      }
+      if (
+        card.contaPagamentoId &&
+        !data.prefs.contas.includes(card.contaPagamentoId)
+      ) {
+        return {
+          ok: false,
+          error: "O cartão paga em uma conta fora do escopo da previsão.",
+        };
+      }
+    }
+    if (
+      cenario.compra.categoriaId &&
+      !listAllCategories(user.workspaceId).some(
+        (category) =>
+          category.id === cenario.compra?.categoriaId &&
+          category.tipo === "despesa" &&
+          !category.deletedAt,
+      )
+    ) {
+      return { ok: false, error: "Categoria inválida para este workspace." };
+    }
+  }
+
+  if (cenario.salario) {
+    if (cenario.salario.modo === "percentual" && cenario.salario.valor > 1000) {
+      return { ok: false, error: "O percentual máximo é 1000%." };
+    }
+    if (!grupos.receitas.has(cenario.salario.grupoId)) {
+      return { ok: false, error: "Receita inválida para a simulação." };
+    }
+  }
+
+  if (cenario.reajuste) {
+    if (
+      cenario.reajuste.despesaIds.length === 0 &&
+      cenario.reajuste.budgetIds.length === 0
+    ) {
+      return {
+        ok: false,
+        error: "Escolha ao menos uma despesa ou orçamento para reajustar.",
+      };
+    }
+    if (
+      cenario.reajuste.despesaIds.some((id) => !grupos.despesas.has(id)) ||
+      cenario.reajuste.budgetIds.some((id) => !grupos.orcamentos.has(id))
+    ) {
+      return {
+        ok: false,
+        error: "Despesa ou orçamento inválido para a simulação.",
+      };
+    }
+  }
+
+  const result = simulateScenario(user.workspaceId, user.id, cenario);
+  return { ok: true, result };
 }

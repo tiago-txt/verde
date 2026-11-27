@@ -18,11 +18,35 @@ import {
   ForecastEmptyState,
 } from "./forecast-alerts";
 import { ForecastMonthlyTable } from "./forecast-monthly-table";
+import type {
+  ForecastSimulatorCard,
+  ForecastSimulatorCategory,
+} from "./forecast-simulator";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ForecastAlert, ForecastData } from "@/lib/db/queries/forecast";
 
-export function ForecastView({ data }: { data: ForecastData }) {
+const ForecastSimulator = dynamic(
+  () =>
+    import("./forecast-simulator").then((module) => module.ForecastSimulator),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 animate-pulse rounded-xl bg-muted/30" />
+    ),
+  },
+);
+
+export function ForecastView({
+  data,
+  simulador,
+}: {
+  data: ForecastData;
+  simulador: {
+    cartoes: ForecastSimulatorCard[];
+    categorias: ForecastSimulatorCategory[];
+  };
+}) {
   const [focus, setFocus] = useState<ForecastAlert | null>(
     data.alertas[0] ?? null,
   );
@@ -126,6 +150,12 @@ export function ForecastView({ data }: { data: ForecastData }) {
           <ForecastMonthlyTable months={data.meses} />
         </section>
       </div>
+
+      <ForecastSimulator
+        data={data}
+        cartoes={simulador.cartoes}
+        categorias={simulador.categorias}
+      />
     </div>
   );
 }

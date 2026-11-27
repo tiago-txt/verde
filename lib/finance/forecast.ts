@@ -1,4 +1,10 @@
-import { addDaysISO, addMonths, monthRange, rangeBetween } from "@/lib/dates";
+import {
+  addDaysISO,
+  addMonths,
+  dateInMonth,
+  monthRange,
+  rangeBetween,
+} from "@/lib/dates";
 
 export const FORECAST_HORIZONS = [6, 12, 24] as const;
 export type ForecastHorizon = (typeof FORECAST_HORIZONS)[number];
@@ -221,6 +227,21 @@ export function impactoNoTotal(
   const delta = event.tipo === "entrada" ? event.valor : -event.valor;
   if (!event.contaId) return delta;
   return selected.has(event.contaId) ? delta : 0;
+}
+
+/** O evento entra no total projetado das contas selecionadas. */
+export function eventoAfetaEscopo(
+  event: ForecastEvent,
+  contas: Iterable<string>,
+): boolean {
+  const selected = contas instanceof Set ? contas : new Set(contas);
+  if (event.tipo === "transferencia") {
+    return (
+      (event.contaId !== null && selected.has(event.contaId)) ||
+      (event.contaDestinoId !== null && selected.has(event.contaDestinoId))
+    );
+  }
+  return event.contaId === null || selected.has(event.contaId);
 }
 
 function aplicarEvento(
@@ -730,4 +751,267 @@ export function fimDoHorizonte(hoje: string, meses: number): string {
 
 export function diasDoHorizonte(hoje: string, meses: number): string[] {
   return rangeBetween(hoje, fimDoHorizonte(hoje, meses));
+}
+
+/**
+ * Opção do simulador: uma receita, uma despesa estimada ou um orçamento,
+ * agrupada pelos eventos que já aparecem na previsão. `valorMensal` é a média
+ * por mês com ocorrência no horizonte.
+ */
+export type ForecastSimulatorOption = {
+  id: string;
+  descricao: string;
+  valorMensal: number;
+  ocorrencias: number;
+};
+
+export type ForecastSimulatorOptions = {
+  receitas: ForecastSimulatorOption[];
+  despesas: ForecastSimulatorOption[];
+  orcamentos: ForecastSimulatorOption[];
+};
+
+/**
+ * Grupos de eventos que o simulador consegue alterar. Receitas incluem
+ * recorrências e lançamentos futuros já materializados; despesas incluem
+ * recorrências e séries de lançamentos futuros com a mesma descrição/conta
+ * (uma despesa avulsa isolada não entra). Orçamentos são agrupados por reserva.
+ */
+export type ForecastSimulatorGroups = {
+  receitas: Map<string, ForecastEvent[]>;
+  despesas: Map<string, ForecastEvent[]>;
+  orcamentos: Map<string, ForecastEvent[]>;
+};
+
+function chaveDoGrupo(event: ForecastEvent): string {
+  return event.recorrenciaId ?? `desc:${event.descricao}|${event.contaId ?? ""}`;
+}
+
+function agruparSimulaveis(
+  eventos: ForecastEvent[],
+  incluir: (event: ForecastEvent) => boolean,
+  chave: (event: ForecastEvent) => string | null,
+  exigirSerie: boolean,
+): Map<string, ForecastEvent[]> {
+  const grupos = new Map<string, ForecastEvent[]>();
+
+  for (const event of eventos) {
+    if (!incluir(event)) continue;
+    const id = chave(event);
+    if (!id) continue;
+    const grupo = grupos.get(id) ?? [];
+    grupo.push(event);
+    grupos.set(id, grupo);
+  }
+
+  if (exigirSerie) {
+    for (const [id, grupo] of grupos) {
+      const meses = new Set(grupo.map((event) => event.data.slice(0, 7)));
+      const declarada = grupo.some((event) => event.recorrenciaId != null);
+      if (!declarada && meses.size < 2) grupos.delete(id);
+    }
+  }
+
+  return grupos;
+}
+
+export function gruposDoSimulador(
+  eventos: ForecastEvent[],
+  contas?: Iterable<string>,
+): ForecastSimulatorGroups {
+  const escopo = contas ? [...contas] : null;
+  const visiveis = escopo
+    ? eventos.filter((event) => eventoAfetaEscopo(event, escopo))
+    : eventos;
+
+  return {
+    // Receitas: qualquer entrada que não seja liberação de orçamento. Isso
+    // cobre tanto recorrências virtuais quanto salários já lançados à mão.
+    receitas: agruparSimulaveis(
+      visiveis,
+      (event) => event.tipo === "entrada" && event.kind !== "liberacao",
+      chaveDoGrupo,
+      false,
+    ),
+    despesas: agruparSimulaveis(
+      visiveis,
+      (event) =>
+        event.tipo === "saida" &&
+        (event.kind === "recorrencia" || event.kind === "transacao"),
+      chaveDoGrupo,
+      true,
+    ),
+    orcamentos: agruparSimulaveis(
+      visiveis,
+      (event) => event.kind === "reserva" && event.budgetId != null,
+      (event) => event.budgetId ?? null,
+      false,
+    ),
+  };
+}
+
+function opcoesDosGrupos(
+  grupos: Map<string, ForecastEvent[]>,
+  rotulo: (event: ForecastEvent) => string,
+): ForecastSimulatorOption[] {
+  return [...grupos.entries()]
+    .map(([id, grupo]) => {
+      const meses = new Set(grupo.map((event) => event.data.slice(0, 7)));
+      const total = grupo.reduce((sum, event) => sum + event.valor, 0);
+      const modelo = grupo[0];
+      return {
+        id,
+        descricao: modelo ? rotulo(modelo) : "",
+        valorMensal: Math.round(total / Math.max(1, meses.size)),
+        ocorrencias: grupo.length,
+      };
+    })
+    .sort((a, b) => a.descricao.localeCompare(b.descricao));
+}
+
+/**
+ * Lista o que pode ser simulado a partir dos eventos que a previsão já
+ * produziu: receitas, despesas estimadas e reservas de orçamento. Quando
+ * `contas` é informado, só entram eventos que afetam o total dessas contas.
+ * Não consulta o banco.
+ */
+export function opcoesDoSimulador(
+  eventos: ForecastEvent[],
+  contas?: Iterable<string>,
+): ForecastSimulatorOptions {
+  const grupos = gruposDoSimulador(eventos, contas);
+  return {
+    receitas: opcoesDosGrupos(grupos.receitas, (event) => event.descricao),
+    despesas: opcoesDosGrupos(grupos.despesas, (event) => event.descricao),
+    orcamentos: opcoesDosGrupos(
+      grupos.orcamentos,
+      (event) => event.budgetNome ?? event.descricao,
+    ),
+  };
+}
+
+/**
+ * Aumento mensal sobre uma receita. Em `percentual`, a base é a média mensal
+ * do grupo; em `valor`, o acréscimo é o próprio valor mensal. Os eventos
+ * começam no mês escolhido (nunca antes da primeira ocorrência) e repetem o
+ * dia da primeira ocorrência, limitado ao último dia do mês.
+ */
+export function eventosDeAumentoMensal(params: {
+  grupo: ForecastEvent[];
+  modo: "valor" | "percentual";
+  valor: number;
+  inicio: string;
+  fim: string;
+}): ForecastEvent[] {
+  const { grupo, modo, valor, inicio, fim } = params;
+  if (grupo.length === 0 || valor <= 0) return [];
+
+  const ordenado = [...grupo].sort((a, b) => a.data.localeCompare(b.data));
+  const modelo = ordenado[0];
+  if (!modelo) return [];
+
+  const meses = new Set(ordenado.map((event) => event.data.slice(0, 7)));
+  const baseMensal = Math.round(
+    ordenado.reduce((sum, event) => sum + event.valor, 0) /
+      Math.max(1, meses.size),
+  );
+  const delta =
+    modo === "valor" ? valor : Math.round((baseMensal * valor) / 100);
+  if (delta <= 0) return [];
+
+  const dia = Number(modelo.data.slice(8, 10));
+  const primeiroMes = modelo.data.slice(0, 7);
+  const ultimoMes = fim.slice(0, 7);
+  let mes = inicio > primeiroMes ? inicio : primeiroMes;
+
+  const eventos: ForecastEvent[] = [];
+  while (mes <= ultimoMes) {
+    const data = dateInMonth(mes, dia);
+    if (data <= fim) {
+      eventos.push({
+        id: `sim:salario:${modelo.recorrenciaId ?? modelo.id}:${mes}`,
+        data,
+        tipo: "entrada",
+        valor: delta,
+        contaId: modelo.contaId,
+        kind: "recorrencia",
+        certeza: "certo",
+        descricao: `Aumento — ${modelo.descricao}`,
+        categoriaId: modelo.categoriaId ?? null,
+        recorrenciaId: modelo.recorrenciaId ?? null,
+      });
+    }
+    mes = addMonths(mes, 1);
+  }
+
+  return eventos;
+}
+
+/**
+ * Reajuste percentual sobre os eventos dos grupos escolhidos. Cada evento
+ * gera um evento extra com o mesmo dia/tipo/kind, e a diferença arredondada.
+ */
+export function eventosDeReajuste(
+  grupos: ForecastEvent[][],
+  percentual: number,
+): ForecastEvent[] {
+  if (percentual <= 0) return [];
+
+  const eventos: ForecastEvent[] = [];
+  for (const grupo of grupos) {
+    for (const event of grupo) {
+      const delta = Math.round((event.valor * percentual) / 100);
+      if (delta <= 0) continue;
+      eventos.push({
+        ...event,
+        id: `sim:reajuste:${event.id}`,
+        valor: delta,
+        certeza: "certo",
+        descricao: `Reajuste — ${event.descricao}`,
+      });
+    }
+  }
+  return eventos;
+}
+
+export type ForecastComparisonPoint = {
+  data: string;
+  antes: number;
+  depois: number;
+};
+
+/** Série alinhada para comparar a projeção atual com a simulada. */
+export function serieComparativa(
+  antes: ForecastProjection,
+  depois: ForecastProjection,
+): ForecastComparisonPoint[] {
+  const datas = new Set<string>();
+  for (const point of antes.pontos) datas.add(point.data);
+  for (const point of depois.pontos) datas.add(point.data);
+  return [...datas].sort().map((data) => ({
+    data,
+    antes: saldoNaData(antes, data),
+    depois: saldoNaData(depois, data),
+  }));
+}
+
+export type ForecastMonthlyComparison = {
+  mes: string;
+  antes: ForecastMonth;
+  depois: ForecastMonth;
+};
+
+/** Resumo mês a mês do antes e do depois, alinhado pelo mês. */
+export function mesesComparativos(
+  antes: ForecastProjection,
+  depois: ForecastProjection,
+): ForecastMonthlyComparison[] {
+  const depoisPorMes = new Map(
+    resumoMensal(depois).map((month) => [month.mes, month]),
+  );
+  return resumoMensal(antes).map((month) => ({
+    mes: month.mes,
+    antes: month,
+    depois: depoisPorMes.get(month.mes) ?? month,
+  }));
 }

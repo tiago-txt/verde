@@ -30,17 +30,24 @@ import {
   causasDoPeriodo,
   detectarPeriodosNegativos,
   encontrarRecuperacao,
+  gruposDoSimulador,
+  eventosDeAumentoMensal,
+  eventosDeReajuste,
   fimDoHorizonte,
   menorSaldoDaSerie,
+  mesesComparativos,
   parcelaMaximaSegura,
   resumoMensal,
+  serieComparativa,
   simular,
   type ForecastAccount,
   type ForecastCause,
+  type ForecastComparisonPoint,
   type ForecastDraft,
   type ForecastEvent,
   type ForecastHorizon,
   type ForecastMonth,
+  type ForecastMonthlyComparison,
   type ForecastPeriod,
   type ForecastProjection,
   type ForecastRecovery,
@@ -1007,6 +1014,117 @@ export function simulateForecast(
       : null;
 
   return { data, simulation, maxParcela };
+}
+
+export type ForecastScenarioInput = {
+  compra: {
+    valor: number;
+    parcelas: number;
+    data: string;
+    contaId: string | null;
+    cartaoId: string | null;
+    categoriaId: string | null;
+  } | null;
+  salario: {
+    grupoId: string;
+    modo: "valor" | "percentual";
+    valor: number;
+    inicio: string;
+  } | null;
+  reajuste: {
+    percentual: number;
+    despesaIds: string[];
+    budgetIds: string[];
+  } | null;
+};
+
+export type ForecastScenarioResult = {
+  serie: ForecastComparisonPoint[];
+  meses: ForecastMonthlyComparison[];
+  menorAntes: { saldo: number; data: string };
+  menorDepois: { saldo: number; data: string };
+  saldoFinalAntes: number;
+  saldoFinalDepois: number;
+  novosPeriodos: { inicio: string; fim: string; menorSaldo: number }[];
+  eventosAdicionados: number;
+};
+
+/**
+ * Simulação combinada da Previsão: compra parcelada, aumento de receita e
+ * reajuste percentual de despesas/orçamentos escolhidos. Usa sempre o pior
+ * caso (com reservas e estimativas) como base e não grava nada.
+ */
+export function simulateScenario(
+  workspaceId: string,
+  userId: string,
+  input: ForecastScenarioInput,
+  overrides: ForecastOverrides = {},
+): ForecastScenarioResult {
+  const data = getForecastData(workspaceId, userId, overrides);
+  const base = construirProjecao({
+    ...data.projection.entrada,
+    incluirEstimativas: true,
+  });
+  const escopo = new Set(base.entrada.contas.map((conta) => conta.id));
+  const gruposBase = gruposDoSimulador(base.eventos, escopo);
+  const eventos: ForecastEvent[] = [];
+
+  if (input.compra) {
+    eventos.push(
+      ...buildDraftForecastEvents(workspaceId, {
+        tipo: "despesa",
+        descricao: "Compra simulada",
+        valor: input.compra.valor,
+        data: input.compra.data,
+        parcelas: input.compra.parcelas,
+        baseValor: "total",
+        contaId: input.compra.contaId,
+        cartaoId: input.compra.cartaoId,
+        categoriaId: input.compra.categoriaId,
+      }),
+    );
+  }
+
+  if (input.salario) {
+    const grupo = gruposBase.receitas.get(input.salario.grupoId) ?? [];
+    eventos.push(
+      ...eventosDeAumentoMensal({
+        grupo,
+        modo: input.salario.modo,
+        valor: input.salario.valor,
+        inicio: input.salario.inicio,
+        fim: base.fim,
+      }),
+    );
+  }
+
+  if (input.reajuste) {
+    const selecionados = [
+      ...input.reajuste.despesaIds.map((id) => gruposBase.despesas.get(id)),
+      ...input.reajuste.budgetIds.map((id) => gruposBase.orcamentos.get(id)),
+    ].filter((grupo): grupo is ForecastEvent[] => Boolean(grupo));
+    eventos.push(
+      ...eventosDeReajuste(selecionados, input.reajuste.percentual),
+    );
+  }
+
+  const simulation = simular(base, { descricao: "Simulação", eventos });
+  const depois = simulation.depois;
+
+  return {
+    serie: serieComparativa(base, depois),
+    meses: mesesComparativos(base, depois),
+    menorAntes: menorSaldoDaSerie(base),
+    menorDepois: menorSaldoDaSerie(depois),
+    saldoFinalAntes: base.pontos.at(-1)?.saldo ?? base.saldoInicial,
+    saldoFinalDepois: depois.pontos.at(-1)?.saldo ?? depois.saldoInicial,
+    novosPeriodos: simulation.novosPeriodos.map((period) => ({
+      inicio: period.inicio,
+      fim: period.fim,
+      menorSaldo: period.menorSaldo,
+    })),
+    eventosAdicionados: eventos.length,
+  };
 }
 
 export type ForecastBannerData = ForecastAlert & {

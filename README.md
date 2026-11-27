@@ -233,6 +233,11 @@ Os recortes de conta diferem de propósito entre telas:
   actions de lançamentos, contas, cartões, orçamentos e dados.
 - A simulação “e se” do modal não grava nada; ela injeta o rascunho, incluindo
   parcelas, cartão/fatura e efeito no orçamento, e devolve antes/depois.
+- O simulador da `/previsao` combina, sem gravar: compra parcelada na conta ou
+  no cartão, aumento de uma receita (valor mensal ou porcentagem) e reajuste
+  percentual das recorrências e reservas de orçamento escolhidas. A base é
+  sempre o pior caso (com estimativas) e o resultado compara antes/depois,
+  incluindo um resumo mês a mês.
 - A previsão é determinística, em pt-BR, com alternativa textual no gráfico.
 
 ### Linguagem visual (azulejos)

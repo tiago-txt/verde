@@ -5,9 +5,14 @@ import {
   construirProjecao,
   detectarPeriodosNegativos,
   encontrarRecuperacao,
+  eventosDeAumentoMensal,
+  eventosDeReajuste,
+  mesesComparativos,
+  opcoesDoSimulador,
   parcelaMaximaSegura,
   resumoMensal,
   saldoNaData,
+  serieComparativa,
   serieDoGrafico,
   simular,
   type ForecastAccount,
@@ -448,5 +453,285 @@ describe("série do gráfico", () => {
 
     expect(serie.at(-1)?.pior).toBe(30_000);
     expect(saldoNaData(projection, "2026-11-19", reserva.id)).toBe(0);
+  });
+});
+
+describe("simulador da previsão", () => {
+  const salarioDezembro = evento({
+    data: "2026-12-05",
+    tipo: "entrada",
+    valor: 500_000,
+    kind: "recorrencia",
+    certeza: "estimado",
+    descricao: "Salário",
+    recorrenciaId: "rec-salario",
+  });
+  const salarioJaneiro = evento({
+    data: "2027-01-05",
+    tipo: "entrada",
+    valor: 500_000,
+    kind: "recorrencia",
+    certeza: "estimado",
+    descricao: "Salário",
+    recorrenciaId: "rec-salario",
+  });
+  const aluguel = evento({
+    data: "2026-12-10",
+    tipo: "saida",
+    valor: 150_000,
+    kind: "recorrencia",
+    certeza: "estimado",
+    descricao: "Aluguel",
+    recorrenciaId: "rec-aluguel",
+  });
+  const reservaMercado = evento({
+    data: "2026-11-30",
+    tipo: "saida",
+    valor: 80_000,
+    kind: "reserva",
+    certeza: "estimado",
+    descricao: "Reserva Mercado",
+    budgetId: "bud-mercado",
+    budgetNome: "Mercado",
+  });
+
+  it("agrupa receitas, despesas estimadas e reservas de orçamento", () => {
+    const freelanca = evento({
+      data: "2026-12-20",
+      tipo: "entrada",
+      valor: 90_000,
+      kind: "transacao",
+      certeza: "certo",
+      descricao: "Freela avulso",
+    });
+    const foraDoEscopo = evento({
+      data: "2026-12-06",
+      tipo: "entrada",
+      valor: 700_000,
+      kind: "recorrencia",
+      descricao: "Salário de outra conta",
+      recorrenciaId: "rec-outra",
+      contaId: "conta-2",
+    });
+    const liberacao = evento({
+      data: "2026-11-30",
+      tipo: "entrada",
+      valor: 40_000,
+      kind: "liberacao",
+      descricao: "Sobra de orçamento",
+    });
+    const despesaAvulsa = evento({
+      data: "2026-12-15",
+      tipo: "saida",
+      valor: 20_000,
+      kind: "transacao",
+      descricao: "Presente",
+    });
+    const opcoes = opcoesDoSimulador(
+      [
+        salarioDezembro,
+        salarioJaneiro,
+        freelanca,
+        foraDoEscopo,
+        liberacao,
+        aluguel,
+        despesaAvulsa,
+        reservaMercado,
+      ],
+      ["conta-1"],
+    );
+
+    expect(opcoes.receitas).toEqual([
+      {
+        id: "desc:Freela avulso|conta-1",
+        descricao: "Freela avulso",
+        valorMensal: 90_000,
+        ocorrencias: 1,
+      },
+      {
+        id: "rec-salario",
+        descricao: "Salário",
+        valorMensal: 500_000,
+        ocorrencias: 2,
+      },
+    ]);
+    expect(opcoes.despesas).toEqual([
+      {
+        id: "rec-aluguel",
+        descricao: "Aluguel",
+        valorMensal: 150_000,
+        ocorrencias: 1,
+      },
+    ]);
+    expect(opcoes.orcamentos).toEqual([
+      {
+        id: "bud-mercado",
+        descricao: "Mercado",
+        valorMensal: 80_000,
+        ocorrencias: 1,
+      },
+    ]);
+  });
+
+  it("inclui despesa fixa já lançada mês a mês, mas não a compra avulsa", () => {
+    const mensalidadeDezembro = evento({
+      data: "2026-12-01",
+      tipo: "saida",
+      valor: 50_000,
+      kind: "transacao",
+      descricao: "Mensalidade",
+    });
+    const mensalidadeJaneiro = evento({
+      data: "2027-01-01",
+      tipo: "saida",
+      valor: 50_000,
+      kind: "transacao",
+      descricao: "Mensalidade",
+    });
+    const compraAvulsa = evento({
+      data: "2026-12-15",
+      tipo: "saida",
+      valor: 20_000,
+      kind: "transacao",
+      descricao: "Presente",
+    });
+
+    const opcoes = opcoesDoSimulador(
+      [mensalidadeDezembro, mensalidadeJaneiro, compraAvulsa],
+      ["conta-1"],
+    );
+
+    expect(opcoes.despesas).toEqual([
+      {
+        id: "desc:Mensalidade|conta-1",
+        descricao: "Mensalidade",
+        valorMensal: 50_000,
+        ocorrencias: 2,
+      },
+    ]);
+  });
+
+  it("aumenta a receita em porcentagem a partir do mês escolhido", () => {
+    const eventos = eventosDeAumentoMensal({
+      grupo: [salarioDezembro, salarioJaneiro],
+      modo: "percentual",
+      valor: 50,
+      inicio: "2026-12",
+      fim: "2027-02-28",
+    });
+
+    expect(eventos.map((event) => event.data)).toEqual([
+      "2026-12-05",
+      "2027-01-05",
+      "2027-02-05",
+    ]);
+    expect(eventos.every((event) => event.valor === 250_000)).toBe(true);
+    expect(eventos.every((event) => event.tipo === "entrada")).toBe(true);
+    expect(eventos[0]?.descricao).toBe("Aumento — Salário");
+  });
+
+  it("aumenta a receita em valor fixo e nunca antes da primeira ocorrência", () => {
+    const eventos = eventosDeAumentoMensal({
+      grupo: [salarioDezembro, salarioJaneiro],
+      modo: "valor",
+      valor: 100_000,
+      inicio: "2026-11",
+      fim: "2027-01-31",
+    });
+
+    expect(eventos.map((event) => event.data)).toEqual([
+      "2026-12-05",
+      "2027-01-05",
+    ]);
+    expect(eventos.every((event) => event.valor === 100_000)).toBe(true);
+  });
+
+  it("limita o dia ao último dia do mês curto", () => {
+    const grupo = [
+      evento({
+        data: "2027-01-31",
+        tipo: "entrada",
+        valor: 100_000,
+        kind: "recorrencia",
+        descricao: "Freela",
+        recorrenciaId: "rec-freela",
+      }),
+    ];
+
+    const eventos = eventosDeAumentoMensal({
+      grupo,
+      modo: "valor",
+      valor: 10_000,
+      inicio: "2027-02",
+      fim: "2027-02-28",
+    });
+
+    expect(eventos.map((event) => event.data)).toEqual(["2027-02-28"]);
+  });
+
+  it("aplica o reajuste só nos grupos escolhidos, arredondando em centavos", () => {
+    const outroAluguel = evento({
+      data: "2027-01-10",
+      tipo: "saida",
+      valor: 150_000,
+      kind: "recorrencia",
+      descricao: "Aluguel",
+      recorrenciaId: "rec-aluguel",
+    });
+
+    const eventos = eventosDeReajuste(
+      [[aluguel, outroAluguel], [reservaMercado]],
+      25,
+    );
+
+    expect(eventos).toHaveLength(3);
+    expect(eventos[0]).toMatchObject({
+      data: "2026-12-10",
+      tipo: "saida",
+      valor: 37_500,
+      kind: "recorrencia",
+      certeza: "certo",
+      descricao: "Reajuste — Aluguel",
+    });
+    expect(eventos[2]).toMatchObject({
+      data: "2026-11-30",
+      valor: 20_000,
+      kind: "reserva",
+    });
+    expect(eventosDeReajuste([[aluguel]], 0)).toEqual([]);
+  });
+
+  it("alinha as datas e os saldos do antes e do depois", () => {
+    const antes = construirProjecao(input([]));
+    const depois = construirProjecao(
+      input([evento({ data: "2026-11-20", tipo: "saida", valor: 30_000 })]),
+    );
+
+    const serie = serieComparativa(antes, depois);
+    const vinte = serie.find((point) => point.data === "2026-11-20");
+    const inicio = serie.find((point) => point.data === HOJE);
+
+    expect(inicio).toMatchObject({ antes: 100_000, depois: 100_000 });
+    expect(vinte).toMatchObject({ antes: 100_000, depois: 70_000 });
+    expect(serie.at(-1)?.antes).toBe(100_000);
+    expect(serie.at(-1)?.depois).toBe(70_000);
+  });
+
+  it("alinha o resumo mês a mês do antes e do depois", () => {
+    const antes = construirProjecao(input([]));
+    const depois = construirProjecao(
+      input([evento({ data: "2026-12-10", tipo: "saida", valor: 30_000 })]),
+    );
+
+    const meses = mesesComparativos(antes, depois);
+    const dezembro = meses.find((month) => month.mes === "2026-12");
+
+    expect(meses.map((month) => month.mes)).toEqual(
+      resumoMensal(antes).map((month) => month.mes),
+    );
+    expect(dezembro?.antes.saldoFinal).toBe(100_000);
+    expect(dezembro?.depois.saldoFinal).toBe(70_000);
+    expect(dezembro?.depois.saidas).toBe(30_000);
+    expect(meses.at(-1)?.depois.saldoFinal).toBe(70_000);
   });
 });
