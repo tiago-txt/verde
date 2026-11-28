@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import {
+  Area,
   CartesianGrid,
   Line,
-  LineChart,
+  ComposedChart,
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
@@ -14,7 +15,7 @@ import {
 } from "recharts";
 import {
   Calculator,
-  ChevronDown,
+  ArrowRight,
   Minus,
   Plus,
   Receipt,
@@ -42,8 +43,10 @@ import {
 } from "@/lib/format";
 import {
   contagemDeAlavancasAtivas,
+  diferencasMensais,
   dominioComFolga,
   descreverItemDoSimulador,
+  fraseDoVeredito,
   monthTicks,
   resumoDaCompra,
   resumoDoAumento,
@@ -64,11 +67,89 @@ import type {
   ForecastScenarioResult,
 } from "@/lib/db/queries/forecast";
 
+function ImpactoDaLinha({
+  rotulo,
+  valor,
+}: {
+  rotulo: string;
+  valor: number | null;
+}) {
+  if (valor === null) return null;
+  return (
+    <li className="flex items-baseline justify-between gap-2">
+      <span className="text-muted-foreground">{rotulo}</span>
+      <span
+        className={cn(
+          "tabular",
+          valor < 0
+            ? "text-error-text"
+            : valor > 0
+              ? "text-success"
+              : "text-muted-foreground",
+        )}
+      >
+        {valor > 0 ? "+" : ""}
+        {formatCurrency(valor)}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Um cartão "Antes → Depois" do resultado da simulação, com a diferença
+ * colorida. Quando os dois valores empatam, diz "sem mudança".
+ */
+function CartaoAntesDepois({
+  titulo,
+  antes,
+  depois,
+}: {
+  titulo: string;
+  antes: number;
+  depois: number;
+}) {
+  const diferenca = depois - antes;
+  return (
+    <div className="rounded-md border border-border bg-card p-2.5">
+      <p className="text-xs text-muted-foreground">{titulo}</p>
+      <p className="mt-1 flex flex-wrap items-baseline gap-1.5">
+        <span className="tabular text-xs text-muted-foreground line-through">
+          {formatCurrency(antes)}
+        </span>
+        <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="tabular text-sm font-semibold">
+          {formatCurrency(depois)}
+        </span>
+      </p>
+      <p
+        className={cn(
+          "tabular text-xs",
+          diferenca === 0
+            ? "text-muted-foreground"
+            : diferenca > 0
+              ? "text-success"
+              : "text-error-text",
+        )}
+      >
+        {diferenca === 0
+          ? "sem mudança"
+          : `${diferenca > 0 ? "+" : ""}${formatCurrency(diferenca)}`}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Recomendação de data para a compra: qual mês pesa menos. Só apresenta o
  * resultado de `recomendarDataDaCompra`; nenhum número é calculado aqui.
  */
-function RecomendacaoDeData({ dados }: { dados: RecomendacaoDeCompra }) {
+function RecomendacaoDeData({
+  dados,
+  onUsar,
+}: {
+  dados: RecomendacaoDeCompra;
+  onUsar: (data: string) => void;
+}) {
   const melhor = dados.melhor;
   if (!melhor) return null;
   const tresPrimeiros = dados.candidatos.slice(0, 3);
@@ -97,6 +178,16 @@ function RecomendacaoDeData({ dados }: { dados: RecomendacaoDeCompra }) {
           </p>
         </div>
       </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-12 w-full sm:h-9"
+        onClick={() => onUsar(melhor.data)}
+      >
+        Usar {formatDate(melhor.data)}
+      </Button>
 
       {mesAtual && mesAtual.mes !== melhor.mes && (
         <p className="text-xs text-muted-foreground">
@@ -175,7 +266,10 @@ function ComparisonTooltip({
   payload?: { payload?: ForecastComparisonPoint }[];
 }) {
   if (!active || !payload?.length) return null;
-  const row = payload[0]?.payload;
+  // As áreas da diferença entram primeiro na lista; os valores vêm da linha.
+  const row =
+    payload.find((item) => item?.payload)?.payload ??
+    payload[0]?.payload;
   if (!row) return null;
 
   // Rótulo e valor em colunas: valor negativo não é espremido nem quebrado
@@ -259,6 +353,17 @@ export function ForecastSimulator({
   );
   const [recomendando, setRecomendando] = useState(false);
   const [erroRecomendacao, setErroRecomendacao] = useState<string | null>(null);
+  const [impactos, setImpactos] = useState<
+    | {
+        compra: number | null;
+        receita: number | null;
+        reajuste: number | null;
+        total: number | null;
+      }
+    | null
+  >(null);
+  const [carregandoImpacto, setCarregandoImpacto] = useState(false);
+  const [erroImpacto, setErroImpacto] = useState<string | null>(null);
 
   const grupoSalario = salarioGrupo || opcoes.receitas[0]?.id || "";
   const ativas = contagemDeAlavancasAtivas({
@@ -283,6 +388,16 @@ export function ForecastSimulator({
     (opcao) => opcao.id === grupoSalario,
   );
   const mesCorrente = hoje.slice(0, 7);
+  const diferencas = resultado ? diferencasMensais(resultado.meses) : [];
+  // Pontos do gráfico com a faixa entre as duas linhas: a base é a menor e a
+  // largura é a distância até a maior, para a área preencher só o vão.
+  const serieDoResultado = resultado
+    ? resultado.serie.map((ponto) => ({
+        ...ponto,
+        baseDaDiferenca: Math.min(ponto.antes, ponto.depois),
+        larguraDaDiferenca: Math.abs(ponto.depois - ponto.antes),
+      }))
+    : [];
   const ticksDoResultado = resultado
     ? monthTicks(
         resultado.serie[0]?.data ?? hoje,
@@ -423,6 +538,57 @@ export function ForecastSimulator({
     });
   }
 
+  /**
+   * Impacto de cada alavanca isolada. A action aceita uma alavanca por vez, e
+   * é isso que permite isolar: cada chamada tem só aquele item preenchido.
+   */
+  async function calcularImpactos() {
+    const payload = montarPayload();
+    if (!payload.ok) {
+      setErroImpacto(payload.error);
+      return;
+    }
+    const { compra, salario, reajuste } = payload.value;
+    const base = resultado?.saldoFinalAntes;
+    if (base === undefined) return;
+
+    setErroImpacto(null);
+    setCarregandoImpacto(true);
+    try {
+      async function delta(
+        entrada: ForecastScenarioInput,
+      ): Promise<number | null> {
+        const resposta = await simulateScenarioAction(entrada);
+        if (!resposta.ok) return null;
+        return resposta.result.saldoFinalDepois - base!;
+      }
+
+      const [dCompra, dReceita, dReajuste, dTotal] = await Promise.all([
+        compra
+          ? delta({ compra, salario: null, reajuste: null })
+          : Promise.resolve(null),
+        salario
+          ? delta({ compra: null, salario, reajuste: null })
+          : Promise.resolve(null),
+        reajuste
+          ? delta({ compra: null, salario: null, reajuste })
+          : Promise.resolve(null),
+        delta(payload.value),
+      ]);
+
+      setImpactos({
+        compra: dCompra,
+        receita: dReceita,
+        reajuste: dReajuste,
+        total: dTotal ?? null,
+      });
+    } catch {
+      setErroImpacto("Não foi possível calcular o impacto agora.");
+    } finally {
+      setCarregandoImpacto(false);
+    }
+  }
+
   function recomendarData() {
     if (valorCompra <= 0 || !destino) return;
     setErroRecomendacao(null);
@@ -452,8 +618,7 @@ export function ForecastSimulator({
   }
 
   function limpar() {
-    setCompraAtiva(false);
-    setValorCompra(0);
+    setCompraAtiva(false);    setValorCompra(0);
     setParcelas(10);
     setDataCompra(hoje);
     setCategoriaId("");
@@ -471,6 +636,8 @@ export function ForecastSimulator({
     setErro(null);
     setRecomendacao(null);
     setErroRecomendacao(null);
+    setImpactos(null);
+    setErroImpacto(null);
   }
 
   if (contas.length === 0 && cartoes.length === 0) {
@@ -598,17 +765,34 @@ export function ForecastSimulator({
               value={dataCompra}
               onChange={setDataCompra}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-12 px-0 text-xs sm:h-8"
-              disabled={recomendando || valorCompra <= 0 || !destino}
-              onClick={recomendarData}
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
-              {recomendando ? "Calculando…" : "Qual data pesa menos?"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-12 px-0 text-xs sm:h-8"
+                disabled={recomendando || valorCompra <= 0 || !destino}
+                onClick={recomendarData}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                {recomendando ? "Calculando…" : "Qual data pesa menos?"}
+              </Button>
+
+              {recomendacao?.melhor && (
+                <button
+                  type="button"
+                  onClick={() => setDataCompra(recomendacao.melhor!.data)}
+                  title={`Usar ${formatDate(recomendacao.melhor.data)}`}
+                  className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+                >
+                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden />
+                  {recomendacao.melhorAte &&
+                  recomendacao.melhorAte.mes !== recomendacao.melhor.mes
+                    ? `A partir de ${formatMonthShort(recomendacao.melhor.mes)}`
+                    : formatMonthShort(recomendacao.melhor.mes)}
+                </button>
+              )}
+            </div>
           </div>
           <div className="space-y-1">
             <Label htmlFor="sim-compra-destino" className="text-xs">
@@ -1045,32 +1229,44 @@ export function ForecastSimulator({
         </div>
       )}
 
-      {recomendacao?.melhor && <RecomendacaoDeData dados={recomendacao} />}
+      {recomendacao?.melhor && (
+        <RecomendacaoDeData dados={recomendacao} onUsar={setDataCompra} />
+      )}
 
       {resultado && (
         <div className="space-y-3 rounded-lg border border-border bg-surface-low p-3">
           <h3 className="text-sm font-semibold">Resultado da simulação</h3>
 
-          <div className="grid gap-2 sm:grid-cols-2">
+          <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+            {fraseDoVeredito(
+              {
+                serie: resultado.serie,
+                menorDepois: resultado.menorDepois,
+                saldoFinalAntes: resultado.saldoFinalAntes,
+                saldoFinalDepois: resultado.saldoFinalDepois,
+              },
+              margem,
+            )}
+          </p>
+
+          <div className="grid gap-2 sm:grid-cols-3">
+            <CartaoAntesDepois
+              titulo="Saldo no fim"
+              antes={resultado.saldoFinalAntes}
+              depois={resultado.saldoFinalDepois}
+            />
+            <CartaoAntesDepois
+              titulo="Menor saldo"
+              antes={resultado.menorAntes.saldo}
+              depois={resultado.menorDepois.saldo}
+            />
             <div className="rounded-md border border-border bg-card p-2.5">
-              <p className="text-xs text-muted-foreground">
-                Menor saldo no horizonte
-              </p>
-              <p className="tabular text-sm font-semibold">
-                {formatCurrency(resultado.menorDepois.saldo)}
+              <p className="text-xs text-muted-foreground">Situação</p>
+              <p className="mt-1 text-sm font-semibold">
+                {resultado.menorDepois.saldo < 0 ? "Negativo" : "Positivo"}
               </p>
               <p className="text-xs text-muted-foreground">
-                Antes: {formatCurrency(resultado.menorAntes.saldo)} em{" "}
-                {formatDate(resultado.menorAntes.data)}
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-card p-2.5">
-              <p className="text-xs text-muted-foreground">Saldo no fim</p>
-              <p className="tabular text-sm font-semibold">
-                {formatCurrency(resultado.saldoFinalDepois)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Antes: {formatCurrency(resultado.saldoFinalAntes)}
+                antes: {resultado.menorAntes.saldo < 0 ? "negativo" : "positivo"}
               </p>
             </div>
           </div>
@@ -1093,8 +1289,8 @@ export function ForecastSimulator({
             aria-label={`Comparação da previsão. Antes, menor saldo ${formatCurrency(resultado.menorAntes.saldo)}; depois, menor saldo ${formatCurrency(resultado.menorDepois.saldo)}. Saldo no fim: antes ${formatCurrency(resultado.saldoFinalAntes)}, depois ${formatCurrency(resultado.saldoFinalDepois)}.`}
           >
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={resultado.serie}
+              <ComposedChart
+                data={serieDoResultado}
                 margin={{ left: 0, right: 8, top: 8 }}
               >
                 <CartesianGrid
@@ -1144,6 +1340,33 @@ export function ForecastSimulator({
                     />
                   )}
                 />
+                {/* Área da diferença: só o vão entre as duas linhas, via base
+                    invisível + faixa empilhada. */}
+                <Area
+                  type="monotone"
+                  dataKey="baseDaDiferenca"
+                  stackId="diferenca"
+                  stroke="none"
+                  fill="transparent"
+                  dot={false}
+                  activeDot={false}
+                  name="Diferença"
+                  legendType="none"
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="larguraDaDiferenca"
+                  stackId="diferenca"
+                  stroke="none"
+                  fill="hsl(var(--warning))"
+                  fillOpacity={0.18}
+                  dot={false}
+                  activeDot={false}
+                  name="Diferença"
+                  legendType="none"
+                  isAnimationActive={false}
+                />
                 <Line
                   type="monotone"
                   dataKey="antes"
@@ -1152,7 +1375,7 @@ export function ForecastSimulator({
                   strokeWidth={1.5}
                   dot={false}
                   activeDot={false}
-                  name="Sem a simulação"
+                  name="Cenário conservador atual"
                 />
                 <Line
                   type="monotone"
@@ -1163,14 +1386,15 @@ export function ForecastSimulator({
                   activeDot={{ r: 3 }}
                   name="Com a simulação"
                 />
-              </LineChart>
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
 
           <ForecastLegend
             itens={[
-              { tipo: "linha-tracejada", rotulo: "Sem a simulação" },
+              { tipo: "linha-tracejada", rotulo: "Cenário conservador atual" },
               { tipo: "linha", rotulo: "Com a simulação" },
+              { tipo: "area", rotulo: "Diferença" },
               { tipo: "margem", rotulo: "Margem de segurança" },
               { tipo: "abaixo", rotulo: "Abaixo da margem" },
             ]}
@@ -1180,7 +1404,7 @@ export function ForecastSimulator({
             <div className="flex items-end justify-between gap-2">
               <h4 className="text-xs font-semibold">Mês a mês</h4>
               <span className="text-xs text-muted-foreground">
-                Final antes × depois
+                Diferença no mês × acumulada
               </span>
             </div>
 
@@ -1189,131 +1413,73 @@ export function ForecastSimulator({
                 <thead className="bg-muted/50 text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">Mês</th>
-                    <th className="px-3 py-2 text-right font-medium">Inicial</th>
+                    <th className="px-3 py-2 text-right font-medium">Antes</th>
+                    <th className="px-3 py-2 text-right font-medium">Depois</th>
                     <th className="px-3 py-2 text-right font-medium">
-                      Entradas
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">Saídas</th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      Final antes
+                      Diferença no mês
                     </th>
                     <th className="px-3 py-2 text-right font-medium">
-                      Final depois
+                      Diferença acumulada
                     </th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      Variação
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">Mínimo</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {resultado.meses.map((month) => {
-                    const variacao =
-                      month.depois.saldoFinal - month.antes.saldoFinal;
-                    const corrente = month.mes === mesCorrente;
+                  {diferencas.map((linha) => {
+                    const mes = resultado.meses.find(
+                      (item) => item.mes === linha.mes,
+                    )!;
                     return (
                       <tr
-                        key={month.mes}
+                        key={linha.mes}
                         className={cn(
                           "transition-colors",
-                          month.depois.negativo && "bg-destructive/5",
+                          mes.depois.negativo && "bg-destructive/5",
                         )}
                       >
                         <td className="whitespace-nowrap px-3 py-2 font-medium">
-                          {formatMonthShort(month.mes)}
-                          {corrente && (
-                            <span className="ml-1.5 inline-flex rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 align-middle text-xs font-normal text-muted-foreground">
+                          {formatMonthShort(linha.mes)}
+                          {linha.mes === mesCorrente && (
+                            <span className="ml-1.5 rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
                               em andamento
                             </span>
                           )}
                         </td>
-                        {/* No mês corrente, Inicial/Entradas/Saídas só existem
-                            em "Ver detalhes": a simulação parte do saldo de hoje. */}
                         <td className="tabular whitespace-nowrap px-3 py-2 text-right">
-                          {corrente ? (
-                            <details className="group inline-block text-left">
-                              <summary
-                                className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-muted-foreground underline-offset-4 hover:bg-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
-                                aria-label={`Ver detalhes de ${formatMonthShort(month.mes)}`}
-                              >
-                                Ver detalhes
-                                <ChevronDown
-                                  className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-                                  aria-hidden
-                                />
-                              </summary>
-                              <div className="mt-1 w-52 space-y-1 rounded-md border border-border bg-card px-2 py-1.5 text-right">
-                                <p className="text-left text-muted-foreground">
-                                  a simulação parte do saldo de hoje
-                                </p>
-                                <div className="flex justify-between gap-2">
-                                  <span className="text-muted-foreground">
-                                    Inicial
-                                  </span>
-                                  <span className="tabular">
-                                    {formatCurrency(month.depois.saldoInicial)}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between gap-2">
-                                  <span className="text-muted-foreground">
-                                    Entradas
-                                  </span>
-                                  <span className="tabular text-success">
-                                    {formatCurrency(month.depois.entradas)}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between gap-2">
-                                  <span className="text-muted-foreground">
-                                    Saídas
-                                  </span>
-                                  <span className="tabular text-error-text">
-                                    {formatCurrency(month.depois.saidas)}
-                                  </span>
-                                </div>
-                              </div>
-                            </details>
-                          ) : (
-                            formatCurrency(month.depois.saldoInicial)
-                          )}
-                        </td>
-                        <td className="tabular whitespace-nowrap px-3 py-2 text-right text-success">
-                          {corrente ? "—" : formatCurrency(month.depois.entradas)}
-                        </td>
-                        <td className="tabular whitespace-nowrap px-3 py-2 text-right text-error-text">
-                          {corrente ? "—" : formatCurrency(month.depois.saidas)}
-                        </td>
-                        <td className="tabular whitespace-nowrap px-3 py-2 text-right">
-                          {formatCurrency(month.antes.saldoFinal)}
+                          {formatCurrency(mes.antes.saldoFinal)}
                         </td>
                         <td
                           className={cn(
                             "tabular whitespace-nowrap px-3 py-2 text-right font-semibold",
-                            month.depois.saldoFinal < 0 && "text-error-text",
+                            mes.depois.saldoFinal < 0 && "text-error-text",
                           )}
                         >
-                          {formatCurrency(month.depois.saldoFinal)}
+                          {formatCurrency(mes.depois.saldoFinal)}
                         </td>
                         <td
                           className={cn(
                             "tabular whitespace-nowrap px-3 py-2 text-right",
-                            variacao < 0
+                            linha.noMes < 0
                               ? "text-error-text"
-                              : variacao > 0
+                              : linha.noMes > 0
                                 ? "text-success"
                                 : "text-muted-foreground",
                           )}
                         >
-                          {variacao > 0 ? "+" : ""}
-                          {formatCurrency(variacao)}
+                          {linha.noMes > 0 ? "+" : ""}
+                          {formatCurrency(linha.noMes)}
                         </td>
                         <td
                           className={cn(
                             "tabular whitespace-nowrap px-3 py-2 text-right",
-                            month.depois.negativo &&
-                              "font-semibold text-error-text",
+                            linha.acumulada < 0
+                              ? "text-error-text"
+                              : linha.acumulada > 0
+                                ? "text-success"
+                                : "text-muted-foreground",
                           )}
                         >
-                          {formatCurrency(month.depois.minimo)}
+                          {linha.acumulada > 0 ? "+" : ""}
+                          {formatCurrency(linha.acumulada)}
                         </td>
                       </tr>
                     );
@@ -1322,66 +1488,116 @@ export function ForecastSimulator({
               </table>
             </div>
 
-            <details className="rounded-lg border border-border sm:hidden">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
-                Ver mês a mês
-                <ChevronDown className="h-4 w-4" aria-hidden />
-              </summary>
-              <ul className="space-y-2 border-t border-border/70 p-2">
-                {resultado.meses.map((month) => {
-                  const variacao =
-                    month.depois.saldoFinal - month.antes.saldoFinal;
-                  const corrente = month.mes === mesCorrente;
-                  return (
-                    <li
-                      key={month.mes}
-                      className={cn(
-                        "rounded-lg border border-border bg-card p-2.5 text-sm",
-                        month.depois.negativo &&
-                          "border-destructive/40 bg-destructive/5",
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-medium">
-                          {formatMonthShort(month.mes)}
-                          {corrente && (
-                            <span className="rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
-                              em andamento
-                            </span>
-                          )}
-                        </span>
-                        <span
-                          className={cn(
-                            "tabular font-semibold",
-                            month.depois.saldoFinal < 0 && "text-error-text",
-                          )}
-                        >
-                          {formatCurrency(month.depois.saldoFinal)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        antes {formatCurrency(month.antes.saldoFinal)} · variação{" "}
-                        {variacao > 0 ? "+" : ""}
-                        {formatCurrency(variacao)}
-                      </p>
-                      {corrente ? (
-                        <p className="text-xs text-muted-foreground">
-                          a simulação parte do saldo de hoje; inicial,
-                          entradas e saídas ficam em “Ver detalhes”.
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          inicial {formatCurrency(month.depois.saldoInicial)} ·
-                          entradas {formatCurrency(month.depois.entradas)} ·
-                          saídas {formatCurrency(month.depois.saidas)} · mínimo{" "}
-                          {formatCurrency(month.depois.minimo)}
-                        </p>
-                      )}
-                    </li>
-                  );
-                })}
+            <ul className="grid gap-2 sm:hidden">
+              {diferencas.map((linha) => {
+                const mes = resultado.meses.find(
+                  (item) => item.mes === linha.mes,
+                )!;
+                return (
+                  <li
+                    key={linha.mes}
+                    className={cn(
+                      "rounded-lg border border-border bg-card p-2.5 text-sm",
+                      mes.depois.negativo &&
+                        "border-destructive/40 bg-destructive/5",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">
+                        {formatMonthShort(linha.mes)}
+                      </span>
+                      <span
+                        className={cn(
+                          "tabular font-semibold",
+                          mes.depois.saldoFinal < 0 && "text-error-text",
+                        )}
+                      >
+                        {formatCurrency(mes.depois.saldoFinal)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      antes {formatCurrency(mes.antes.saldoFinal)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      no mês{" "}
+                      <span
+                        className={cn(
+                          "tabular",
+                          linha.noMes < 0 ? "text-error-text" : "text-success",
+                        )}
+                      >
+                        {linha.noMes > 0 ? "+" : ""}
+                        {formatCurrency(linha.noMes)}
+                      </span>{" "}
+                      · acumulada{" "}
+                      <span
+                        className={cn(
+                          "tabular",
+                          linha.acumulada < 0
+                            ? "text-error-text"
+                            : "text-success",
+                        )}
+                      >
+                        {linha.acumulada > 0 ? "+" : ""}
+                        {formatCurrency(linha.acumulada)}
+                      </span>
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-12 w-full sm:h-9 sm:w-auto"
+              disabled={carregandoImpacto}
+              onClick={calcularImpactos}
+            >
+              {carregandoImpacto
+                ? "Calculando impacto…"
+                : "Ver impacto por alavanca"}
+            </Button>
+
+            {erroImpacto && (
+              <p className="text-xs text-error-text">{erroImpacto}</p>
+            )}
+
+            {impactos && (
+              <ul className="space-y-1 rounded-md border border-border bg-card p-2.5 text-xs">
+                <ImpactoDaLinha
+                  rotulo="Compra parcelada"
+                  valor={impactos.compra}
+                />
+                <ImpactoDaLinha
+                  rotulo="Aumento de receita"
+                  valor={impactos.receita}
+                />
+                <ImpactoDaLinha
+                  rotulo="Reajuste"
+                  valor={impactos.reajuste}
+                />
+                <li className="flex items-baseline justify-between gap-2 border-t border-border/70 pt-1 font-medium">
+                  <span>Total</span>
+                  <span
+                    className={cn(
+                      "tabular",
+                      (impactos.total ?? 0) < 0
+                        ? "text-error-text"
+                        : "text-success",
+                    )}
+                  >
+                    {impactos.total !== null && impactos.total > 0 ? "+" : ""}
+                    {impactos.total !== null
+                      ? formatCurrency(impactos.total)
+                      : "—"}
+                  </span>
+                </li>
               </ul>
-            </details>
+            )}
           </div>
 
           <p className="text-xs text-muted-foreground">
