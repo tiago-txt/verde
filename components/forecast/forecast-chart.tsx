@@ -16,6 +16,8 @@ import {
 } from "recharts";
 import { X } from "lucide-react";
 import { formatCurrency, formatCurrencyCompact, formatDate, formatMonthShort } from "@/lib/format";
+import { monthTicks } from "@/lib/finance/forecast-display";
+import { ForecastLegend } from "./forecast-legend";
 import {
   saldoNaData,
   serieDoGrafico,
@@ -30,6 +32,9 @@ type ForecastChartProps = {
   focus?: { inicio: string; fim: string } | null;
   accountId?: string | null;
 };
+
+/** Um rótulo a cada 2–3 meses: 13 meses-calendário caem em 7 rótulos. */
+const TICKS_NO_GRAFICO = 7;
 
 function TooltipContent({
   active,
@@ -75,6 +80,13 @@ export function ForecastChart({
   const min = Math.min(...saldos, projection.margem);
   const max = Math.max(...saldos, projection.margem);
   const temFaixa = data.some((point) => point.faixa > 0);
+  // Os rótulos do eixo X são escolhidos entre pontos que existem na série:
+  // o eixo é de categoria, então `ticks` precisa apontar para datas reais.
+  const ticksX = monthTicks(
+    data[0]?.data ?? projection.entrada.hoje,
+    data.at(-1)?.data ?? projection.fim,
+    TICKS_NO_GRAFICO,
+  ).filter((tick) => data.some((point) => point.data === tick));
   const markers = projection.eventos
     .filter(
       (event) =>
@@ -125,6 +137,7 @@ export function ForecastChart({
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
             <XAxis
               dataKey="data"
+              ticks={ticksX}
               tickFormatter={(value) => formatMonthShort(String(value).slice(0, 7))}
               tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
               axisLine={{ stroke: "hsl(var(--border))" }}
@@ -133,12 +146,12 @@ export function ForecastChart({
             />
             <YAxis
               tickFormatter={(value) =>
-                formatCurrencyCompact(Number(value)).replace("R$", "")
+                formatCurrencyCompact(Number(value)).replace("R$", "").trim()
               }
               tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
-              width={46}
+              width={52}
               domain={[min, max]}
             />
             <ReferenceArea
@@ -218,20 +231,16 @@ export function ForecastChart({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-0.5 w-5 rounded-full bg-primary" />
-          Pior caso: com reservas e estimativas
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="w-5 border-t border-dashed border-muted-foreground/70" />
-          Melhor caso: só eventos certos
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="h-2.5 w-5 rounded-sm bg-warning/30" />
-          Reservado ou estimado
-        </span>
-      </div>
+      <ForecastLegend
+        className="mt-2"
+        itens={[
+          { tipo: "linha", rotulo: "Com reservas e estimativas (conservador)" },
+          { tipo: "linha-tracejada", rotulo: "Só o que é certo (otimista)" },
+          { tipo: "area", rotulo: "Reservado ou estimado" },
+          { tipo: "margem", rotulo: "Margem de segurança" },
+          { tipo: "abaixo", rotulo: "Abaixo da margem" },
+        ]}
+      />
       {!dia && (
         <p className="mt-1 text-xs text-muted-foreground">
           Clique em um dia do gráfico para ver as movimentações.

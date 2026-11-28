@@ -20,6 +20,7 @@ import { EntityTile } from "@/components/entity-tile";
 import { FormError } from "@/components/form-feedback";
 import { saveForecastPreferencesAction } from "@/lib/actions/forecast";
 import type { ForecastAccount, ForecastHorizon } from "@/lib/finance/forecast";
+import { cn } from "@/lib/utils";
 
 type ForecastPreferences = {
   horizonte: ForecastHorizon;
@@ -68,7 +69,7 @@ export function ForecastControls({
   const accountLabel =
     state.contas.length === contas.length
       ? "Todas as contas"
-      : `${state.contas.length} conta(s)`;
+      : `${state.contas.length} ${state.contas.length === 1 ? "conta" : "contas"}`;
 
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
@@ -81,8 +82,15 @@ export function ForecastControls({
             key={horizonte}
             type="button"
             size="sm"
-            variant={state.horizonte === horizonte ? "default" : "outline"}
-            className="h-12 min-w-16 sm:h-9"
+            variant="outline"
+            className={cn(
+              "h-12 min-w-16 sm:h-9",
+              // Selecionado legível nos dois temas: `bg-primary-fill` com o
+              // texto branco dá 3,69:1 no claro (abaixo de AA). `bg-primary`
+              // sobe para 5,69:1 no claro e 9,75:1 no escuro.
+              state.horizonte === horizonte &&
+                "border-primary bg-primary text-primary-foreground hover:bg-primary hover:brightness-105",
+            )}
             disabled={pending}
             aria-pressed={state.horizonte === horizonte}
             onClick={() => apply({ ...state, horizonte })}
@@ -121,6 +129,8 @@ export function ForecastControls({
           <div className="flex min-h-12 items-center justify-between gap-2 rounded-md border border-border px-3">
             <span className="text-xs">Incluir estimativas</span>
             <Switch
+              contrast
+              className="tap-48"
               checked={state.incluirEstimativas}
               disabled={pending}
               onCheckedChange={(incluirEstimativas) =>
@@ -150,6 +160,8 @@ export function ForecastControls({
                 className="flex min-h-8 cursor-pointer items-center gap-2 text-xs"
               >
                 <Checkbox
+                  contrast
+                  className="tap-48"
                   checked={state.contas.includes(conta.id)}
                   onCheckedChange={() => toggleConta(conta.id)}
                   aria-label={`Incluir ${conta.nome}`}
@@ -201,6 +213,8 @@ export function ForecastControls({
                 className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-accent"
               >
                 <Checkbox
+                  contrast
+                  className="tap-48"
                   checked={state.contas.includes(conta.id)}
                   onCheckedChange={() => toggleConta(conta.id)}
                   aria-label={`Incluir ${conta.nome}`}

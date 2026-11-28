@@ -1,0 +1,310 @@
+import { describe, expect, it } from "vitest";
+import { addMonths } from "@/lib/dates";
+import {
+  descreverItemDoSimulador,
+  diferencasMensais,
+  fechamentoDoMes,
+  fraseDoAlerta,
+  fraseDoVeredito,
+  monthTicks,
+  resumoDaCompra,
+  resumoDoAumento,
+  resumoDoReajuste,
+  resumoDoTopo,
+} from "./forecast-display";
+import { type ForecastProjection } from "./forecast";
+
+/** O Intl usa espaço não separável entre "R$" e o número. */
+function texto(value: string): string {
+  return value.replace(/\u00a0/g, " ");
+}
+
+/** Distância em meses entre duas chaves YYYY-MM. */
+function mesesDoIntervalo(inicio: string, fim: string): number {
+  const [anoInicio, mesInicio] = inicio.split("-").map(Number);
+  const [anoFim, mesFim] = fim.split("-").map(Number);
+  return (anoFim! - anoInicio!) * 12 + (mesFim! - mesInicio!);
+}
+
+function projecao(
+  pontos: { data: string; saldo: number }[],
+  patch: Partial<ForecastProjection> = {},
+): ForecastProjection {
+  const hoje = pontos[0]?.data ?? "2026-11-27";
+  return {
+    entrada: {
+      hoje,
+      fim: pontos.at(-1)?.data ?? hoje,
+      margem: 0,
+      contas: [],
+      eventos: [],
+      incluirEstimativas: true,
+    },
+    saldoInicial: pontos[0]?.saldo ?? 0,
+    fim: pontos.at(-1)?.data ?? hoje,
+    margem: 0,
+    eventos: [],
+    pontos: pontos.map((point) => ({ ...point, porConta: {} })),
+    ...patch,
+  };
+}
+
+describe("monthTicks", () => {
+  it("um rótulo por mês, em passo regular, sem repetir e sem cortar o último", () => {
+    const ticks = monthTicks("2026-11-27", "2027-11-30", 8);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect([...ticks].sort()).toEqual(ticks);
+    expect(ticks.length).toBeLessThanOrEqual(8);
+    expect(ticks[0]?.slice(0, 7)).toBe("2026-11");
+    expect(ticks.at(-1)).toBe("2027-11-30");
+
+    const meses = ticks.map((tick) => tick.slice(0, 7));
+    const passo = mesesDoIntervalo(meses[0]!, meses[1]!);
+    for (let index = 0; index < meses.length; index += 1) {
+      expect(meses[index]).toBe(addMonths(meses[0]!, passo * index));
+    }
+  });
+
+  it("no mobile reduz a quantidade sem repetir mês", () => {
+    const ticks = monthTicks("2026-11-01", "2027-11-30", 4);
+    expect(ticks.length).toBeLessThanOrEqual(4);
+    expect(new Set(ticks.map((tick) => tick.slice(0, 7))).size).toBe(
+      ticks.length,
+    );
+    expect(ticks.at(-1)).toBe("2027-11-30");
+  });
+
+  it("cobre o horizonte curto sem sobra", () => {
+    const ticks = monthTicks("2026-11-01", "2027-04-30", 8);
+    expect(ticks).toEqual([
+      "2026-11-30",
+      "2026-12-31",
+      "2027-01-31",
+      "2027-02-28",
+      "2027-03-31",
+      "2027-04-30",
+    ]);
+  });
+
+  it("quando o horizonte termina antes do fim do mês usa o próprio fim", () => {
+    expect(monthTicks("2026-11-15", "2026-11-20", 8)).toEqual(["2026-11-20"]);
+  });
+});
+
+describe("resumoDoTopo", () => {
+  it("deriva saldo de hoje, menor saldo, fim e situação", () => {
+    const resumo = resumoDoTopo(
+      projecao([
+        { data: "2026-11-27", saldo: 382_00 },
+        { data: "2026-11-30", saldo: 50_00 },
+        { data: "2026-12-31", saldo: 466_26 },
+      ]),
+    );
+    expect(resumo.saldoHoje).toBe(382_00);
+    expect(resumo.menor).toEqual({ saldo: 50_00, data: "2026-11-30" });
+    expect(resumo.final).toEqual({ saldo: 466_26, mes: "2026-12" });
+    expect(resumo.situacao).toBe("positivo");
+  });
+
+  it("marca atenção quando encosta na margem e negativo quando passa de zero", () => {
+    const atencao = resumoDoTopo({
+      ...projecao([
+        { data: "2026-11-27", saldo: 100_00 },
+        { data: "2026-12-31", saldo: 40_00 },
+      ]),
+      margem: 50_00,
+    });
+    expect(atencao.situacao).toBe("atencao");
+
+    const negativo = resumoDoTopo(
+      projecao([
+        { data: "2026-11-27", saldo: 100_00 },
+        { data: "2026-12-31", saldo: -40_00 },
+      ]),
+    );
+    expect(negativo.situacao).toBe("negativo");
+    expect(negativo.menor.saldo).toBe(-40_00);
+  });
+});
+
+describe("fraseDoAlerta", () => {
+  it("diz que chega à margem sem ficar negativo, com 'hoje' quando é hoje", () => {
+    const frase = texto(
+      fraseDoAlerta({
+        menor: { saldo: 0, data: "2026-11-27" },
+        margem: 0,
+        hoje: "2026-11-27",
+      }),
+    );
+    expect(frase.startsWith("A partir de hoje, ")).toBe(true);
+    expect(frase).toContain("chega a R$ 0,00");
+    expect(frase).toContain("(hoje)");
+    expect(frase).toContain("sem ficar negativo");
+  });
+
+  it("reaproveita período, menor saldo e recuperação", () => {
+    const frase = texto(
+      fraseDoAlerta({
+        menor: { saldo: -6_800, data: "2026-11-27" },
+        margem: 0,
+        hoje: "2026-11-27",
+        periodo: {
+          inicio: "2026-11-27",
+          fim: "2026-11-30",
+          menorSaldo: -6_800,
+          menorData: "2026-11-27",
+        },
+        recuperacao: { data: "2026-12-05", evento: { descricao: "Salário" } },
+      }),
+    );
+    expect(frase.startsWith("A partir de hoje, ")).toBe(true);
+    expect(frase).toContain("fica negativo");
+    expect(frase).toContain("-R$ 68,00");
+    expect(frase).toContain("Volta ao positivo em 05/12/2026 com Salário.");
+  });
+
+  it("quando nunca fica negativo, informa o menor saldo", () => {
+    const frase = texto(
+      fraseDoAlerta({
+        menor: { saldo: 40_00, data: "2026-12-20" },
+        margem: 0,
+        hoje: "2026-11-27",
+      }),
+    );
+    expect(frase).toContain("não fica negativo");
+    expect(frase).toContain("R$ 40,00");
+  });
+});
+
+describe("identidade da tabela mensal", () => {
+  it("fecha com e sem liberação de orçamento", () => {
+    const comLiberacao = fechamentoDoMes({
+      saldoInicial: 100_000,
+      entradas: 50_000,
+      liberacoes: 20_000,
+      saidas: 30_000,
+      saldoFinal: 140_000,
+    });
+    expect(comLiberacao.fecha).toBe(true);
+    expect(comLiberacao.diferenca).toBe(0);
+
+    const semLiberacao = fechamentoDoMes({
+      saldoInicial: 100_000,
+      entradas: 50_000,
+      liberacoes: 0,
+      saidas: 30_000,
+      saldoFinal: 120_000,
+    });
+    expect(semLiberacao.fecha).toBe(true);
+  });
+
+  it("aponta a diferença quando a linha não fecha", () => {
+    const resultado = fechamentoDoMes({
+      saldoInicial: 100_000,
+      entradas: 0,
+      liberacoes: 0,
+      saidas: 0,
+      saldoFinal: 90_000,
+    });
+    expect(resultado.fecha).toBe(false);
+    expect(resultado.diferenca).toBe(-10_000);
+  });
+});
+
+describe("diferenças mensais", () => {
+  it("separa a diferença do mês da acumulada", () => {
+    const diferencas = diferencasMensais([
+      { mes: "2026-11", antes: { saldoFinal: 100_000 }, depois: { saldoFinal: 90_000 } },
+      { mes: "2026-12", antes: { saldoFinal: 200_000 }, depois: { saldoFinal: 150_000 } },
+      { mes: "2027-01", antes: { saldoFinal: 250_000 }, depois: { saldoFinal: 250_000 } },
+    ]);
+    expect(diferencas.map((item) => item.acumulada)).toEqual([
+      -10_000, -50_000, 0,
+    ]);
+    expect(diferencas.map((item) => item.noMes)).toEqual([-10_000, -40_000, 50_000]);
+  });
+});
+
+describe("fraseDoVeredito", () => {
+  it("descreve uma melhora sem período negativo", () => {
+    const frase = texto(
+      fraseDoVeredito({
+        serie: [
+          { data: "2026-11-27", depois: 400_00 },
+          { data: "2026-12-31", depois: 1_800_00 },
+        ],
+        menorDepois: { saldo: 400_00, data: "2026-11-27" },
+        saldoFinalAntes: 40_000,
+        saldoFinalDepois: 180_640,
+      }),
+    );
+    expect(frase).toContain("termina R$ 1.406,40 acima do cenário atual");
+    expect(frase).toContain("não fica negativo em nenhum mês");
+  });
+
+  it("descreve uma piora que cria período negativo", () => {
+    const frase = texto(
+      fraseDoVeredito({
+        serie: [
+          { data: "2026-11-27", depois: 400_00 },
+          { data: "2027-04-10", depois: -32_000 },
+        ],
+        menorDepois: { saldo: -32_000, data: "2027-04-10" },
+        saldoFinalAntes: 100_000,
+        saldoFinalDepois: 60_000,
+      }),
+    );
+    expect(frase).toContain("abaixo do cenário atual");
+    expect(frase).toContain("fica negativo a partir de abr/27");
+    expect(frase).toContain("menor saldo de -R$ 320,00");
+  });
+
+  it("reconhece resultado igual", () => {
+    const frase = texto(
+      fraseDoVeredito({
+        serie: [{ data: "2026-11-27", depois: 100_00 }],
+        menorDepois: { saldo: 100_00, data: "2026-11-27" },
+        saldoFinalAntes: 100_00,
+        saldoFinalDepois: 100_00,
+      }),
+    );
+    expect(frase).toContain("termina igual ao cenário atual");
+  });
+});
+
+describe("resumos das alavancas", () => {
+  it("resume compra, aumento e reajuste", () => {
+    expect(
+      texto(resumoDaCompra({ valor: 350_000, parcelas: 21, destino: "Banco Inter" })),
+    ).toBe("R$ 3.500,00 em 21x · Banco Inter");
+    expect(
+      texto(resumoDoAumento({ modo: "percentual", valor: 25, descricao: "salário" })),
+    ).toBe("+25% em salário");
+    expect(
+      texto(
+        resumoDoAumento({ modo: "valor", valor: 100_000, descricao: "Aluguel" }),
+      ),
+    ).toBe("+R$ 1.000,00 em Aluguel");
+    expect(resumoDoReajuste({ percentual: 25, itens: 6 })).toBe("+25% em 6 itens");
+    expect(resumoDoReajuste({ percentual: 10, itens: 1 })).toBe("+10% em 1 item");
+  });
+
+  it("desabilita item sem valor e rotula ocorrência única", () => {
+    expect(descreverItemDoSimulador({ valorMensal: 0, ocorrencias: 3 })).toEqual({
+      desabilitado: true,
+      valor: "sem valor estimado",
+    });
+    const unico = descreverItemDoSimulador({
+      valorMensal: 25_000,
+      ocorrencias: 1,
+    });
+    expect(unico.desabilitado).toBe(false);
+    expect(texto(unico.valor)).toBe("R$ 250,00 (1 ocorrência)");
+    const mensal = descreverItemDoSimulador({
+      valorMensal: 25_000,
+      ocorrencias: 4,
+    });
+    expect(mensal.desabilitado).toBe(false);
+    expect(texto(mensal.valor)).toBe("R$ 250,00/mês");
+  });
+});

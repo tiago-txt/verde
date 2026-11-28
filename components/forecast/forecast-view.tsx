@@ -90,9 +90,19 @@ export function ForecastView({
             onValueChange={(value) => setView(value as "total" | "conta")}
             className="w-full sm:w-auto"
           >
-            <TabsList className="h-12 sm:h-11">
-              <TabsTrigger value="total">Total</TabsTrigger>
-              <TabsTrigger value="conta">Por conta</TabsTrigger>
+            <TabsList className="h-auto p-0.5">
+              <TabsTrigger
+                value="total"
+                className="min-h-12 flex-1 rounded-md sm:min-h-10 data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-1 data-[state=active]:ring-offset-muted"
+              >
+                Total
+              </TabsTrigger>
+              <TabsTrigger
+                value="conta"
+                className="min-h-12 flex-1 rounded-md sm:min-h-10 data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-1 data-[state=active]:ring-offset-muted"
+              >
+                Por conta
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           {view === "conta" && (
@@ -123,9 +133,6 @@ export function ForecastView({
             certo: {certoNegativo ? "negativo" : "positivo"}.
           </p>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">
-          Área vermelha: abaixo da margem de segurança.
-        </p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">

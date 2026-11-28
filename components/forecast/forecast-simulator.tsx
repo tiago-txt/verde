@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Calculator } from "lucide-react";
+import { Calculator, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,8 @@ import {
   formatMonth,
   formatMonthShort,
 } from "@/lib/format";
+import { monthTicks } from "@/lib/finance/forecast-display";
+import { ForecastLegend } from "./forecast-legend";
 import {
   opcoesDoSimulador,
   type ForecastComparisonPoint,
@@ -146,6 +148,14 @@ export function ForecastSimulator({
   const opcaoSalario = opcoes.receitas.find(
     (opcao) => opcao.id === grupoSalario,
   );
+  const mesCorrente = hoje.slice(0, 7);
+  const ticksDoResultado = resultado
+    ? monthTicks(
+        resultado.serie[0]?.data ?? hoje,
+        resultado.serie.at(-1)?.data ?? fim,
+        5,
+      ).filter((tick) => resultado.serie.some((point) => point.data === tick))
+    : [];
   const parcelasEfetivas = Number.isFinite(parcelas)
     ? Math.min(60, Math.max(1, Math.trunc(parcelas)))
     : 1;
@@ -472,7 +482,7 @@ export function ForecastSimulator({
                 }
               >
                 <option value="valor">Valor mensal</option>
-                <option value="percentual">Porcentagem</option>
+                <option value="percentual">Percentual</option>
               </NativeSelect>
             </div>
             <div className="space-y-1">
@@ -593,7 +603,7 @@ export function ForecastSimulator({
                     >
                       {despesasSel.length === opcoes.despesas.length
                         ? "Limpar seleção"
-                        : "Selecionar todas"}
+                        : "Selecionar tudo"}
                     </Button>
                   </div>
                   <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2">
@@ -642,7 +652,7 @@ export function ForecastSimulator({
                     >
                       {orcamentosSel.length === opcoes.orcamentos.length
                         ? "Limpar seleção"
-                        : "Selecionar todos"}
+                        : "Selecionar tudo"}
                     </Button>
                   </div>
                   <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2">
@@ -757,6 +767,7 @@ export function ForecastSimulator({
                 />
                 <XAxis
                   dataKey="data"
+                  ticks={ticksDoResultado}
                   tickFormatter={(value) =>
                     formatMonthShort(String(value).slice(0, 7))
                   }
@@ -767,12 +778,12 @@ export function ForecastSimulator({
                 />
                 <YAxis
                   tickFormatter={(value) =>
-                    formatCurrencyCompact(Number(value)).replace("R$", "")
+                    formatCurrencyCompact(Number(value)).replace("R$", "").trim()
                   }
                   tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
-                  width={46}
+                  width={52}
                   domain={["auto", "auto"]}
                 />
                 <Tooltip
@@ -791,7 +802,7 @@ export function ForecastSimulator({
                 <Line
                   type="monotone"
                   dataKey="antes"
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--outline))"
                   strokeDasharray="4 4"
                   strokeWidth={1.5}
                   dot={false}
@@ -811,22 +822,14 @@ export function ForecastSimulator({
             </ResponsiveContainer>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="w-5 border-t border-dashed border-muted-foreground/70"
-              />
-              Sem a simulação
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-0.5 w-5 rounded-full bg-primary"
-              />
-              Com a simulação
-            </span>
-          </div>
+          <ForecastLegend
+            itens={[
+              { tipo: "linha-tracejada", rotulo: "Sem a simulação" },
+              { tipo: "linha", rotulo: "Com a simulação" },
+              { tipo: "margem", rotulo: "Margem de segurança" },
+              { tipo: "abaixo", rotulo: "Abaixo da margem" },
+            ]}
+          />
 
           <div className="space-y-2">
             <div className="flex items-end justify-between gap-2">
@@ -862,6 +865,7 @@ export function ForecastSimulator({
                   {resultado.meses.map((month) => {
                     const variacao =
                       month.depois.saldoFinal - month.antes.saldoFinal;
+                    const corrente = month.mes === mesCorrente;
                     return (
                       <tr
                         key={month.mes}
@@ -872,15 +876,66 @@ export function ForecastSimulator({
                       >
                         <td className="whitespace-nowrap px-3 py-2 font-medium">
                           {formatMonthShort(month.mes)}
+                          {corrente && (
+                            <span className="ml-1.5 inline-flex rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 align-middle text-xs font-normal text-muted-foreground">
+                              em andamento
+                            </span>
+                          )}
                         </td>
+                        {/* No mês corrente, Inicial/Entradas/Saídas só existem
+                            em "Ver detalhes": a simulação parte do saldo de hoje. */}
                         <td className="tabular whitespace-nowrap px-3 py-2 text-right">
-                          {formatCurrency(month.depois.saldoInicial)}
+                          {corrente ? (
+                            <details className="group inline-block text-left">
+                              <summary
+                                className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-muted-foreground underline-offset-4 hover:bg-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+                                aria-label={`Ver detalhes de ${formatMonthShort(month.mes)}`}
+                              >
+                                Ver detalhes
+                                <ChevronDown
+                                  className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+                                  aria-hidden
+                                />
+                              </summary>
+                              <div className="mt-1 w-52 space-y-1 rounded-md border border-border bg-card px-2 py-1.5 text-right">
+                                <p className="text-left text-muted-foreground">
+                                  a simulação parte do saldo de hoje
+                                </p>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-muted-foreground">
+                                    Inicial
+                                  </span>
+                                  <span className="tabular">
+                                    {formatCurrency(month.depois.saldoInicial)}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-muted-foreground">
+                                    Entradas
+                                  </span>
+                                  <span className="tabular text-success">
+                                    {formatCurrency(month.depois.entradas)}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                  <span className="text-muted-foreground">
+                                    Saídas
+                                  </span>
+                                  <span className="tabular text-error-text">
+                                    {formatCurrency(month.depois.saidas)}
+                                  </span>
+                                </div>
+                              </div>
+                            </details>
+                          ) : (
+                            formatCurrency(month.depois.saldoInicial)
+                          )}
                         </td>
                         <td className="tabular whitespace-nowrap px-3 py-2 text-right text-success">
-                          {formatCurrency(month.depois.entradas)}
+                          {corrente ? "—" : formatCurrency(month.depois.entradas)}
                         </td>
-                        <td className="tabular whitespace-nowrap px-3 py-2 text-right text-destructive">
-                          {formatCurrency(month.depois.saidas)}
+                        <td className="tabular whitespace-nowrap px-3 py-2 text-right text-error-text">
+                          {corrente ? "—" : formatCurrency(month.depois.saidas)}
                         </td>
                         <td className="tabular whitespace-nowrap px-3 py-2 text-right">
                           {formatCurrency(month.antes.saldoFinal)}
@@ -888,8 +943,7 @@ export function ForecastSimulator({
                         <td
                           className={cn(
                             "tabular whitespace-nowrap px-3 py-2 text-right font-semibold",
-                            month.depois.saldoFinal < 0 &&
-                              "text-destructive",
+                            month.depois.saldoFinal < 0 && "text-error-text",
                           )}
                         >
                           {formatCurrency(month.depois.saldoFinal)}
@@ -898,7 +952,7 @@ export function ForecastSimulator({
                           className={cn(
                             "tabular whitespace-nowrap px-3 py-2 text-right",
                             variacao < 0
-                              ? "text-destructive"
+                              ? "text-error-text"
                               : variacao > 0
                                 ? "text-success"
                                 : "text-muted-foreground",
@@ -911,7 +965,7 @@ export function ForecastSimulator({
                           className={cn(
                             "tabular whitespace-nowrap px-3 py-2 text-right",
                             month.depois.negativo &&
-                              "font-semibold text-destructive",
+                              "font-semibold text-error-text",
                           )}
                         >
                           {formatCurrency(month.depois.minimo)}
@@ -923,46 +977,66 @@ export function ForecastSimulator({
               </table>
             </div>
 
-            <div className="grid gap-2 sm:hidden">
-              {resultado.meses.map((month) => {
-                const variacao =
-                  month.depois.saldoFinal - month.antes.saldoFinal;
-                return (
-                  <div
-                    key={month.mes}
-                    className={cn(
-                      "rounded-lg border border-border bg-card p-2.5 text-sm",
-                      month.depois.negativo &&
-                        "border-destructive/40 bg-destructive/5",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">
-                        {formatMonthShort(month.mes)}
-                      </span>
-                      <span
-                        className={cn(
-                          "tabular font-semibold",
-                          month.depois.saldoFinal < 0 && "text-destructive",
-                        )}
-                      >
-                        {formatCurrency(month.depois.saldoFinal)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      antes {formatCurrency(month.antes.saldoFinal)} · variação{" "}
-                      {variacao > 0 ? "+" : ""}
-                      {formatCurrency(variacao)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      entradas {formatCurrency(month.depois.entradas)} · saídas{" "}
-                      {formatCurrency(month.depois.saidas)} · mínimo{" "}
-                      {formatCurrency(month.depois.minimo)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+            <details className="rounded-lg border border-border sm:hidden">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+                Ver mês a mês
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              </summary>
+              <ul className="space-y-2 border-t border-border/70 p-2">
+                {resultado.meses.map((month) => {
+                  const variacao =
+                    month.depois.saldoFinal - month.antes.saldoFinal;
+                  const corrente = month.mes === mesCorrente;
+                  return (
+                    <li
+                      key={month.mes}
+                      className={cn(
+                        "rounded-lg border border-border bg-card p-2.5 text-sm",
+                        month.depois.negativo &&
+                          "border-destructive/40 bg-destructive/5",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 flex-wrap items-center gap-1.5 font-medium">
+                          {formatMonthShort(month.mes)}
+                          {corrente && (
+                            <span className="rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
+                              em andamento
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          className={cn(
+                            "tabular font-semibold",
+                            month.depois.saldoFinal < 0 && "text-error-text",
+                          )}
+                        >
+                          {formatCurrency(month.depois.saldoFinal)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        antes {formatCurrency(month.antes.saldoFinal)} · variação{" "}
+                        {variacao > 0 ? "+" : ""}
+                        {formatCurrency(variacao)}
+                      </p>
+                      {corrente ? (
+                        <p className="text-xs text-muted-foreground">
+                          a simulação parte do saldo de hoje; inicial,
+                          entradas e saídas ficam em “Ver detalhes”.
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          inicial {formatCurrency(month.depois.saldoInicial)} ·
+                          entradas {formatCurrency(month.depois.entradas)} ·
+                          saídas {formatCurrency(month.depois.saidas)} · mínimo{" "}
+                          {formatCurrency(month.depois.minimo)}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
           </div>
 
           <p className="text-xs text-muted-foreground">

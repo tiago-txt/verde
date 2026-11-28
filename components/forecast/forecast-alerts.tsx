@@ -2,10 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate, formatMonthShort } from "@/lib/format";
+import { PREFIXO_DA_FRENTE } from "@/lib/finance/forecast-display";
 import type { ForecastAlert } from "@/lib/db/queries/forecast";
 
 export function ForecastAlerts({
@@ -60,7 +66,8 @@ export function ForecastAlerts({
                   </span>
                 </span>
                 <span className="mt-1 block text-sm font-medium">
-                  Menor saldo: {formatCurrency(alert.menorSaldo)} em{" "}
+                  {PREFIXO_DA_FRENTE}menor saldo de{" "}
+                  {formatCurrency(alert.menorSaldo)} em{" "}
                   {formatDate(alert.menorData)}
                 </span>
               </span>
@@ -83,7 +90,7 @@ export function ForecastAlerts({
                       {alert.causas.slice(0, 4).map((cause) => (
                         <li key={cause.chave} className="flex justify-between gap-2">
                           <span className="truncate">{cause.label}</span>
-                          <span className="tabular shrink-0 text-destructive">
+                          <span className="tabular shrink-0 text-error-text">
                             {formatCurrency(cause.valor)}
                           </span>
                         </li>
@@ -104,7 +111,7 @@ export function ForecastAlerts({
                     </>
                   ) : (
                     <>
-                      <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                      <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-error-text" />
                       <span>Sem previsão de recuperação no horizonte.</span>
                     </>
                   )}
@@ -147,11 +154,12 @@ export function ForecastEmptyState({
   return (
     <div className="rounded-xl border border-success/40 bg-success/5 p-4">
       <p className="flex items-center gap-2 text-sm font-medium text-success">
-        <CheckCircle2 className="h-4 w-4" />
+        <CheckCircle2 className="h-4 w-4" aria-hidden />
         Sua previsão está positiva pelos próximos {meses} meses.
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Menor saldo: {formatCurrency(menorSaldo)} em {formatDate(menorData)}.
+        {PREFIXO_DA_FRENTE}o menor saldo é {formatCurrency(menorSaldo)} em{" "}
+        {formatDate(menorData)}.
       </p>
     </div>
   );

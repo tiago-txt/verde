@@ -28,7 +28,7 @@ export default async function ForecastPage() {
     <div className="space-y-4">
       <PageHeader
         title="Previsão de saldo"
-        description="Projeção determinística dos próximos meses, separando o certo das estimativas."
+        description="Como seu saldo deve evoluir nos próximos meses, separando o que é certo do que é estimado."
       />
 
       <ForecastControls
