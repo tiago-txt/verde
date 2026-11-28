@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addMonths } from "@/lib/dates";
 import {
   contagemDeAjustes,
+  contagemDeAlavancasAtivas,
   descreverItemDoSimulador,
   diferencasMensais,
   dominioComFolga,
@@ -143,6 +144,39 @@ describe("contagemDeAjustes", () => {
         totalDeContas: 1,
       }),
     ).toBe(0);
+  });
+});
+
+describe("contagemDeAlavancasAtivas", () => {
+  it("conta zero, uma, duas e três", () => {
+    expect(
+      contagemDeAlavancasAtivas({
+        compra: false,
+        receita: false,
+        reajuste: false,
+      }),
+    ).toBe(0);
+    expect(
+      contagemDeAlavancasAtivas({
+        compra: true,
+        receita: false,
+        reajuste: false,
+      }),
+    ).toBe(1);
+    expect(
+      contagemDeAlavancasAtivas({
+        compra: true,
+        receita: true,
+        reajuste: false,
+      }),
+    ).toBe(2);
+    expect(
+      contagemDeAlavancasAtivas({
+        compra: true,
+        receita: true,
+        reajuste: true,
+      }),
+    ).toBe(3);
   });
 });
 

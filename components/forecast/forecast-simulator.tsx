@@ -12,7 +12,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Calculator, ChevronDown, Sparkles } from "lucide-react";
+import {
+  Calculator,
+  ChevronDown,
+  Minus,
+  Plus,
+  Receipt,
+  ShieldCheck,
+  ShoppingCart,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -31,11 +41,16 @@ import {
   formatMonthShort,
 } from "@/lib/format";
 import {
+  contagemDeAlavancasAtivas,
   dominioComFolga,
   descreverItemDoSimulador,
   monthTicks,
+  resumoDaCompra,
+  resumoDoAumento,
+  resumoDoReajuste,
   rotuloDoEixo,
 } from "@/lib/finance/forecast-display";
+import { ForecastSkill } from "./forecast-skill";
 import { ForecastLegend } from "./forecast-legend";
 import {
   opcoesDoSimulador,
@@ -210,6 +225,7 @@ export function ForecastSimulator({
   ];
 
   const [compraAtiva, setCompraAtiva] = useState(false);
+  const [compraAberta, setCompraAberta] = useState(false);
   const [valorCompra, setValorCompra] = useState(0);
   const [parcelas, setParcelas] = useState(10);
   const [dataCompra, setDataCompra] = useState(hoje);
@@ -217,6 +233,7 @@ export function ForecastSimulator({
   const [categoriaId, setCategoriaId] = useState("");
 
   const [salarioAtivo, setSalarioAtivo] = useState(false);
+  const [salarioAberta, setSalarioAberta] = useState(false);
   const [salarioGrupo, setSalarioGrupo] = useState("");
   const [salarioModo, setSalarioModo] = useState<"valor" | "percentual">(
     "valor",
@@ -226,6 +243,7 @@ export function ForecastSimulator({
   const [salarioInicio, setSalarioInicio] = useState(hoje.slice(0, 7));
 
   const [reajusteAtivo, setReajusteAtivo] = useState(false);
+  const [reajusteAberta, setReajusteAberta] = useState(false);
   const [reajustePercentual, setReajustePercentual] = useState(25);
   const [reajusteInicio, setReajusteInicio] = useState(hoje.slice(0, 7));
   const [despesasSel, setDespesasSel] = useState<string[]>([]);
@@ -243,6 +261,13 @@ export function ForecastSimulator({
   const [erroRecomendacao, setErroRecomendacao] = useState<string | null>(null);
 
   const grupoSalario = salarioGrupo || opcoes.receitas[0]?.id || "";
+  const ativas = contagemDeAlavancasAtivas({
+    compra: compraAtiva,
+    receita: salarioAtivo,
+    reajuste: reajusteAtivo,
+  });
+  const nomeDoDestino = (valor: string) =>
+    destinos.find((item) => item.value === valor)?.label ?? "sem destino";
   const categoriaDaOpcao = (id?: string | null) => {
     const encontrada = id ? categorias.find((c) => c.id === id) : undefined;
     return encontrada
@@ -468,39 +493,73 @@ export function ForecastSimulator({
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">Simulador</h2>
           <p className="text-xs text-muted-foreground">
-            Teste uma compra parcelada, um aumento de receita e reajustes de
-            despesas ou orçamentos sem gravar nada.
+            Teste uma compra parcelada, um aumento de receita e reajustes, sem
+            gravar nada.
           </p>
         </div>
       </div>
 
-      <div className="space-y-2 rounded-lg border border-border p-3">
-        <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium sm:min-h-8">
-          <Checkbox
-            checked={compraAtiva}
-            onCheckedChange={(checked) => setCompraAtiva(checked === true)}
-            aria-label="Simular compra parcelada"
-          />
-          Compra parcelada
-        </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2 py-1 text-xs text-muted-foreground">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          Base: cenário conservador (com estimativas)
+        </span>
+        {ativas > 0 && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+            {ativas} {ativas === 1 ? "ativa" : "ativas"}
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        O simulador sempre parte do cenário conservador, mesmo com “Incluir
+        estimativas” desligado na previsão.
+      </p>
 
-        {compraAtiva && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="sim-compra-valor" className="text-xs">
-                Valor total
-              </Label>
-              <CurrencyInput
-                id="sim-compra-valor"
-                value={valorCompra}
-                className="h-12 sm:h-11"
-                onChange={setValorCompra}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="sim-compra-parcelas" className="text-xs">
-                Parcelas
-              </Label>
+      <ForecastSkill
+        titulo="Compra parcelada"
+        descricao="Um gasto novo na conta ou no cartão."
+        icone={ShoppingCart}
+        ativa={compraAtiva}
+        onAtivaChange={setCompraAtiva}
+        aberta={compraAberta}
+        onAbertaChange={setCompraAberta}
+        resumo={
+          valorCompra > 0 && destino
+            ? resumoDaCompra({
+                valor: valorCompra,
+                parcelas: parcelasEfetivas,
+                destino: nomeDoDestino(destino),
+              })
+            : null
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="sim-compra-valor" className="text-xs">
+              Valor total
+            </Label>
+            <CurrencyInput
+              id="sim-compra-valor"
+              value={valorCompra}
+              className="h-12 sm:h-11"
+              onChange={setValorCompra}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sim-compra-parcelas" className="text-xs">
+              Parcelas
+            </Label>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="shrink-0"
+                onClick={() => setParcelas(Math.max(1, parcelasEfetivas - 1))}
+                aria-label="Menos uma parcela"
+              >
+                <Minus className="h-4 w-4" aria-hidden />
+              </Button>
               <Input
                 id="sim-compra-parcelas"
                 type="number"
@@ -508,408 +567,468 @@ export function ForecastSimulator({
                 min={1}
                 max={60}
                 value={parcelas}
-                className="h-12 sm:h-11"
+                className="h-12 text-center sm:h-11"
                 onChange={(event) =>
                   setParcelas(Number(event.target.value) || 0)
                 }
               />
-              {parcelaPreview > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {parcelasEfetivas}x de aproximadamente{" "}
-                  {formatCurrency(parcelaPreview)}.
-                </p>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="shrink-0"
+                onClick={() => setParcelas(Math.min(60, parcelasEfetivas + 1))}
+                aria-label="Mais uma parcela"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+              </Button>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="sim-compra-data" className="text-xs">
-                Data da compra
-              </Label>
-              <DatePicker
-                id="sim-compra-data"
-                value={dataCompra}
-                onChange={setDataCompra}
+            {parcelaPreview > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {parcelasEfetivas}x de {formatCurrency(parcelaPreview)}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sim-compra-data" className="text-xs">
+              Data da compra
+            </Label>
+            <DatePicker
+              id="sim-compra-data"
+              value={dataCompra}
+              onChange={setDataCompra}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-12 px-0 text-xs sm:h-8"
+              disabled={recomendando || valorCompra <= 0 || !destino}
+              onClick={recomendarData}
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              {recomendando ? "Calculando…" : "Qual data pesa menos?"}
+            </Button>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sim-compra-destino" className="text-xs">
+              Conta ou cartão
+            </Label>
+            <NativeSelect
+              id="sim-compra-destino"
+              value={destino}
+              onChange={(event) => setDestino(event.target.value)}
+            >
+              {contas.length > 0 && (
+                <optgroup label="Contas">
+                  {contas.map((conta) => (
+                    <option key={conta.id} value={`conta:${conta.id}`}>
+                      {conta.nome}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {cartoes.length > 0 && (
+                <optgroup label="Cartões">
+                  {cartoes.map((cartao) => (
+                    <option key={cartao.id} value={`cartao:${cartao.id}`}>
+                      Cartão {cartao.nome}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </NativeSelect>
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Label htmlFor="sim-compra-categoria" className="text-xs">
+              Categoria (opcional)
+            </Label>
+            <NativeSelect
+              id="sim-compra-categoria"
+              value={categoriaId}
+              onChange={(event) => setCategoriaId(event.target.value)}
+            >
+              <option value="">Sem categoria</option>
+              {categorias.map((categoria) => (
+                <option key={categoria.id} value={categoria.id}>
+                  {categoria.nome}
+                </option>
+              ))}
+            </NativeSelect>
+            <p className="text-xs text-muted-foreground">
+              Com categoria, o simulador também calcula o efeito no orçamento.
+            </p>
+          </div>
+        </div>
+      </ForecastSkill>
+
+      <ForecastSkill
+        titulo="Aumento de receita"
+        descricao="Um salário ou receita recorrente que passa a render mais."
+        icone={TrendingUp}
+        ativa={salarioAtivo}
+        onAtivaChange={setSalarioAtivo}
+        aberta={salarioAberta}
+        onAbertaChange={setSalarioAberta}
+        desabilitada={opcoes.receitas.length === 0}
+        resumo={
+          opcaoSalario
+            ? resumoDoAumento({
+                modo: salarioModo,
+                valor: salarioModo === "valor" ? salarioValor : salarioPercentual,
+                descricao: opcaoSalario.descricao,
+              })
+            : null
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1 sm:col-span-2">
+            <span className="text-xs font-medium">Receita</span>
+            <div
+              role="radiogroup"
+              aria-label="Receita do aumento"
+              className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2"
+            >
+              {opcoes.receitas.map((receita) => {
+                const selecionada = receita.id === grupoSalario;
+                return (
+                  <button
+                    key={receita.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selecionada}
+                    onClick={() => setSalarioGrupo(receita.id)}
+                    className={cn(
+                      "flex min-h-12 w-full items-center gap-2 rounded px-1 text-left text-sm hover:bg-accent sm:min-h-9",
+                      selecionada && "bg-accent",
+                    )}
+                  >
+                    <EntityTile
+                      kind="categoria"
+                      entity={categoriaDaOpcao(receita.categoriaId)}
+                      size="xs"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {receita.descricao}
+                    </span>
+                    <span className="tabular shrink-0 text-xs text-muted-foreground">
+                      {descreverItemDoSimulador(receita).valor}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {opcaoSalario && (
+              <p className="text-xs text-muted-foreground">
+                {opcaoSalario.ocorrencias}{" "}
+                {opcaoSalario.ocorrencias === 1 ? "ocorrência" : "ocorrências"}{" "}
+                no horizonte.
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sim-salario-modo" className="text-xs">
+              Aumento em
+            </Label>
+            <NativeSelect
+              id="sim-salario-modo"
+              value={salarioModo}
+              onChange={(event) =>
+                setSalarioModo(event.target.value as "valor" | "percentual")
+              }
+            >
+              <option value="valor">Valor mensal</option>
+              <option value="percentual">Percentual</option>
+            </NativeSelect>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sim-salario-valor" className="text-xs">
+              {salarioModo === "valor" ? "Valor do aumento" : "Percentual"}
+            </Label>
+            {salarioModo === "valor" ? (
+              <CurrencyInput
+                id="sim-salario-valor"
+                value={salarioValor}
+                className="h-12 sm:h-11"
+                onChange={setSalarioValor}
               />
+            ) : (
+              <div className="flex items-center gap-2">
+                <Input
+                  id="sim-salario-valor"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={1000}
+                  value={salarioPercentual}
+                  className="h-12 sm:h-11"
+                  onChange={(event) =>
+                    setSalarioPercentual(Number(event.target.value) || 0)
+                  }
+                />
+                <span className="text-xs text-muted-foreground">%</span>
+              </div>
+            )}
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Label htmlFor="sim-salario-inicio" className="text-xs">
+              A partir de
+            </Label>
+            <NativeSelect
+              id="sim-salario-inicio"
+              value={salarioInicio}
+              onChange={(event) => setSalarioInicio(event.target.value)}
+            >
+              {meses.map((mes) => (
+                <option key={mes} value={mes}>
+                  {formatMonth(mes)}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        </div>
+      </ForecastSkill>
+
+      <ForecastSkill
+        titulo="Reajuste de despesas e orçamentos"
+        descricao="Aumento percentual em despesas estimadas e reservas."
+        icone={Receipt}
+        ativa={reajusteAtivo}
+        onAtivaChange={setReajusteAtivo}
+        aberta={reajusteAberta}
+        onAbertaChange={setReajusteAberta}
+        desabilitada={
+          opcoes.despesas.length === 0 && opcoes.orcamentos.length === 0
+        }
+        resumo={resumoDoReajuste({
+          percentual: reajustePercentual,
+          itens: despesasSel.length + orcamentosSel.length,
+        })}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="sim-reajuste-percentual" className="text-xs">
+              Reajuste
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="sim-reajuste-percentual"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={1000}
+                value={reajustePercentual}
+                className="h-12 sm:h-11"
+                onChange={(event) =>
+                  setReajustePercentual(Number(event.target.value) || 0)
+                }
+              />
+              <span className="text-xs text-muted-foreground">%</span>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="sim-reajuste-inicio" className="text-xs">
+              A partir de
+            </Label>
+            <NativeSelect
+              id="sim-reajuste-inicio"
+              value={reajusteInicio}
+              onChange={(event) => setReajusteInicio(event.target.value)}
+            >
+              {mesesDoHorizonte(hoje, fim).map((mes) => (
+                <option key={mes} value={mes}>
+                  {formatMonth(mes)}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        </div>
+
+        <p className="text-xs text-muted-foreground">
+          O percentual incide sobre as despesas estimadas e as reservas de
+          orçamento selecionadas.
+        </p>
+
+        {opcoes.despesas.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Despesas estimadas
+              </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-12 px-0 text-xs sm:h-8"
-                disabled={recomendando || valorCompra <= 0 || !destino}
-                onClick={recomendarData}
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                {recomendando ? "Calculando…" : "Qual data pesa menos?"}
-              </Button>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="sim-compra-destino" className="text-xs">
-                Conta ou cartão
-              </Label>
-              <NativeSelect
-                id="sim-compra-destino"
-                value={destino}
-                onChange={(event) => setDestino(event.target.value)}
-              >
-                {contas.length > 0 && (
-                  <optgroup label="Contas">
-                    {contas.map((conta) => (
-                      <option key={conta.id} value={`conta:${conta.id}`}>
-                        {conta.nome}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {cartoes.length > 0 && (
-                  <optgroup label="Cartões">
-                    {cartoes.map((cartao) => (
-                      <option key={cartao.id} value={`cartao:${cartao.id}`}>
-                        Cartão {cartao.nome}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </NativeSelect>
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor="sim-compra-categoria" className="text-xs">
-                Categoria (opcional)
-              </Label>
-              <NativeSelect
-                id="sim-compra-categoria"
-                value={categoriaId}
-                onChange={(event) => setCategoriaId(event.target.value)}
-              >
-                <option value="">Sem categoria</option>
-                {categorias.map((categoria) => (
-                  <option key={categoria.id} value={categoria.id}>
-                    {categoria.nome}
-                  </option>
-                ))}
-              </NativeSelect>
-              <p className="text-xs text-muted-foreground">
-                Com categoria, o simulador também calcula o efeito no orçamento.
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-2 rounded-lg border border-border p-3">
-        <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium sm:min-h-8">
-          <Checkbox
-            checked={salarioAtivo}
-            disabled={opcoes.receitas.length === 0}
-            onCheckedChange={(checked) => setSalarioAtivo(checked === true)}
-            aria-label="Simular aumento de receita"
-          />
-          Aumento de receita
-        </label>
-
-        {opcoes.receitas.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            Nenhuma receita encontrada no horizonte. Cadastre uma receita
-            recorrente ou lance o salário futuro para simular o aumento.
-          </p>
-        )}
-
-        {salarioAtivo && opcoes.receitas.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1 sm:col-span-2">
-              <span className="text-xs font-medium">Receita</span>
-              <div
-                role="radiogroup"
-                aria-label="Receita do aumento"
-                className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2"
-              >
-                {opcoes.receitas.map((receita) => {
-                  const selecionada = receita.id === grupoSalario;
-                  return (
-                    <button
-                      key={receita.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selecionada}
-                      onClick={() => setSalarioGrupo(receita.id)}
-                      className={cn(
-                        "flex min-h-12 w-full items-center gap-2 rounded px-1 text-left text-sm hover:bg-accent sm:min-h-9",
-                        selecionada && "bg-accent",
-                      )}
-                    >
-                      <EntityTile
-                        kind="categoria"
-                        entity={categoriaDaOpcao(receita.categoriaId)}
-                        size="xs"
-                      />
-                      <span className="min-w-0 flex-1 truncate">
-                        {receita.descricao}
-                      </span>
-                      <span className="tabular shrink-0 text-xs text-muted-foreground">
-                        {descreverItemDoSimulador(receita).valor}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {opcaoSalario && (
-                <p className="text-xs text-muted-foreground">
-                  {opcaoSalario.ocorrencias}{" "}
-                  {opcaoSalario.ocorrencias === 1
-                    ? "ocorrência"
-                    : "ocorrências"}{" "}
-                  no horizonte.
-                </p>
-              )}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="sim-salario-modo" className="text-xs">
-                Aumento em
-              </Label>
-              <NativeSelect
-                id="sim-salario-modo"
-                value={salarioModo}
-                onChange={(event) =>
-                  setSalarioModo(event.target.value as "valor" | "percentual")
+                className="h-12 px-2 text-xs sm:h-8"
+                onClick={() =>
+                  setDespesasSel(
+                    despesasSel.length === opcoes.despesas.length
+                      ? []
+                      : opcoes.despesas.map((opcao) => opcao.id),
+                  )
                 }
               >
-                <option value="valor">Valor mensal</option>
-                <option value="percentual">Percentual</option>
-              </NativeSelect>
+                {despesasSel.length === opcoes.despesas.length
+                  ? "Limpar seleção"
+                  : "Selecionar tudo"}
+              </Button>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="sim-salario-valor" className="text-xs">
-                {salarioModo === "valor" ? "Valor do aumento" : "Percentual"}
-              </Label>
-              {salarioModo === "valor" ? (
-                <CurrencyInput
-                  id="sim-salario-valor"
-                  value={salarioValor}
-                  className="h-12 sm:h-11"
-                  onChange={setSalarioValor}
-                />
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="sim-salario-valor"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={1000}
-                    value={salarioPercentual}
-                    className="h-12 sm:h-11"
-                    onChange={(event) =>
-                      setSalarioPercentual(Number(event.target.value) || 0)
-                    }
-                  />
-                  <span className="text-xs text-muted-foreground">%</span>
-                </div>
-              )}
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor="sim-salario-inicio" className="text-xs">
-                A partir de
-              </Label>
-              <NativeSelect
-                id="sim-salario-inicio"
-                value={salarioInicio}
-                onChange={(event) => setSalarioInicio(event.target.value)}
-              >
-                {meses.map((mes) => (
-                  <option key={mes} value={mes}>
-                    {formatMonth(mes)}
-                  </option>
-                ))}
-              </NativeSelect>
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+              {opcoes.despesas.map((opcao) => {
+                const item = descreverItemDoSimulador(opcao);
+                return (
+                  <label
+                    key={opcao.id}
+                    className={cn(
+                      "flex min-h-12 items-center gap-2 rounded px-1 text-sm sm:min-h-9",
+                      item.desabilitado
+                        ? "cursor-not-allowed opacity-60"
+                        : "cursor-pointer hover:bg-accent",
+                    )}
+                  >
+                    <Checkbox
+                      checked={despesasSel.includes(opcao.id)}
+                      disabled={item.desabilitado}
+                      onCheckedChange={() =>
+                        alternar(despesasSel, setDespesasSel, opcao.id)
+                      }
+                      aria-label={`Reajustar ${opcao.descricao}`}
+                    />
+                    <EntityTile
+                      kind="categoria"
+                      entity={categoriaDaOpcao(opcao.categoriaId)}
+                      size="xs"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {opcao.descricao}
+                    </span>
+                    <span className="tabular shrink-0 text-xs text-muted-foreground">
+                      {item.valor}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </div>
         )}
-      </div>
 
-      <div className="space-y-2 rounded-lg border border-border p-3">
-        <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium sm:min-h-8">
-          <Checkbox
-            checked={reajusteAtivo}
-            disabled={
-              opcoes.despesas.length === 0 && opcoes.orcamentos.length === 0
-            }
-            onCheckedChange={(checked) => setReajusteAtivo(checked === true)}
-            aria-label="Simular reajuste de despesas e orçamentos"
-          />
-          Reajuste de despesas e orçamentos
-        </label>
-
-        {opcoes.despesas.length === 0 && opcoes.orcamentos.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            Nenhuma despesa estimada ou reserva de orçamento no horizonte.
-          </p>
-        )}
-
-        {reajusteAtivo &&
-          (opcoes.despesas.length > 0 || opcoes.orcamentos.length > 0) && (
-            <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="sim-reajuste-percentual" className="text-xs">
-                    Reajuste
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="sim-reajuste-percentual"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={1000}
-                      value={reajustePercentual}
-                      className="h-12 sm:h-11"
-                      onChange={(event) =>
-                        setReajustePercentual(Number(event.target.value) || 0)
-                      }
-                    />
-                    <span className="text-xs text-muted-foreground">%</span>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="sim-reajuste-inicio" className="text-xs">
-                    A partir de
-                  </Label>
-                  <NativeSelect
-                    id="sim-reajuste-inicio"
-                    value={reajusteInicio}
-                    onChange={(event) => setReajusteInicio(event.target.value)}
-                  >
-                    {mesesDoHorizonte(hoje, fim).map((mes) => (
-                      <option key={mes} value={mes}>
-                        {formatMonth(mes)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                O percentual incide sobre as despesas estimadas e as reservas de
-                orçamento selecionadas.
-              </p>
-
-              {opcoes.despesas.length > 0 && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Despesas estimadas
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-12 px-2 text-xs sm:h-8"
-                      onClick={() =>
-                        setDespesasSel(
-                          despesasSel.length === opcoes.despesas.length
-                            ? []
-                            : opcoes.despesas.map((opcao) => opcao.id),
-                        )
-                      }
-                    >
-                      {despesasSel.length === opcoes.despesas.length
-                        ? "Limpar seleção"
-                        : "Selecionar tudo"}
-                    </Button>
-                  </div>
-                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2">
-                    {opcoes.despesas.map((opcao) => (
-                      <label
-                        key={opcao.id}
-                        className="flex min-h-12 cursor-pointer items-center gap-2 rounded px-1 text-sm hover:bg-accent sm:min-h-9"
-                      >
-                        <Checkbox
-                          checked={despesasSel.includes(opcao.id)}
-                          onCheckedChange={() =>
-                            alternar(despesasSel, setDespesasSel, opcao.id)
-                          }
-                          aria-label={`Reajustar ${opcao.descricao}`}
-                        />
-                        <EntityTile
-                          kind="categoria"
-                          entity={categoriaDaOpcao(opcao.categoriaId)}
-                          size="xs"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {opcao.descricao}
-                        </span>
-                        <span className="tabular shrink-0 text-xs text-muted-foreground">
-                          {descreverItemDoSimulador(opcao).valor}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {opcoes.orcamentos.length > 0 && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Orçamentos
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-12 px-2 text-xs sm:h-8"
-                      onClick={() =>
-                        setOrcamentosSel(
-                          orcamentosSel.length === opcoes.orcamentos.length
-                            ? []
-                            : opcoes.orcamentos.map((opcao) => opcao.id),
-                        )
-                      }
-                    >
-                      {orcamentosSel.length === opcoes.orcamentos.length
-                        ? "Limpar seleção"
-                        : "Selecionar tudo"}
-                    </Button>
-                  </div>
-                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2">
-                    {opcoes.orcamentos.map((opcao) => (
-                      <label
-                        key={opcao.id}
-                        className="flex min-h-12 cursor-pointer items-center gap-2 rounded px-1 text-sm hover:bg-accent sm:min-h-9"
-                      >
-                        <Checkbox
-                          checked={orcamentosSel.includes(opcao.id)}
-                          onCheckedChange={() =>
-                            alternar(
-                              orcamentosSel,
-                              setOrcamentosSel,
-                              opcao.id,
-                            )
-                          }
-                          aria-label={`Reajustar orçamento ${opcao.descricao}`}
-                        />
-                        <EntityTile
-                          kind="orcamento"
-                          entity={{
-                            id: opcao.id,
-                            nome: opcao.descricao,
-                            icone: "Target",
-                          }}
-                          size="xs"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {opcao.descricao}
-                        </span>
-                        <span className="tabular shrink-0 text-xs text-muted-foreground">
-                          {descreverItemDoSimulador(opcao).valor}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
+        {opcoes.orcamentos.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Orçamentos
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-12 px-2 text-xs sm:h-8"
+                onClick={() =>
+                  setOrcamentosSel(
+                    orcamentosSel.length === opcoes.orcamentos.length
+                      ? []
+                      : opcoes.orcamentos.map((opcao) => opcao.id),
+                  )
+                }
+              >
+                {orcamentosSel.length === opcoes.orcamentos.length
+                  ? "Limpar seleção"
+                  : "Selecionar tudo"}
+              </Button>
             </div>
-          )}
-      </div>
+            <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+              {opcoes.orcamentos.map((opcao) => {
+                const item = descreverItemDoSimulador(opcao);
+                return (
+                  <label
+                    key={opcao.id}
+                    className={cn(
+                      "flex min-h-12 items-center gap-2 rounded px-1 text-sm sm:min-h-9",
+                      item.desabilitado
+                        ? "cursor-not-allowed opacity-60"
+                        : "cursor-pointer hover:bg-accent",
+                    )}
+                  >
+                    <Checkbox
+                      checked={orcamentosSel.includes(opcao.id)}
+                      disabled={item.desabilitado}
+                      onCheckedChange={() =>
+                        alternar(orcamentosSel, setOrcamentosSel, opcao.id)
+                      }
+                      aria-label={`Reajustar orçamento ${opcao.descricao}`}
+                    />
+                    <EntityTile
+                      kind="orcamento"
+                      entity={{
+                        id: opcao.id,
+                        nome: opcao.descricao,
+                        icone: "Target",
+                      }}
+                      size="xs"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      {opcao.descricao}
+                    </span>
+                    <span className="tabular shrink-0 text-xs text-muted-foreground">
+                      {item.valor}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </ForecastSkill>
 
       <FormError message={erro} />
+
+      <div className="hidden gap-2 sm:flex">
+        <Button
+          type="button"
+          className="h-10"
+          disabled={pending}
+          onClick={simular}
+        >
+          {pending ? "Simulando…" : `Simular${ativas > 0 ? ` (${ativas})` : ""}`}
+        </Button>
+        {(resultado || erro) && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10"
+            disabled={pending}
+            onClick={limpar}
+          >
+            Limpar
+          </Button>
+        )}
+      </div>
+
+      {/* Barra fixa no mobile: o botão de simular fica ao alcance do polegar,
+          acima da barra de navegação e respeitando a área segura. */}
+      <div
+        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t border-grout bg-surface-lowest px-3 py-2 sm:hidden"
+        aria-hidden={false}
+      >
+        <Button
+          type="button"
+          className="h-12 flex-1"
+          disabled={pending}
+          onClick={simular}
+        >
+          {pending ? "Simulando…" : `Simular${ativas > 0 ? ` (${ativas})` : ""}`}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-12"
+          disabled={pending || (!resultado && !erro)}
+          onClick={limpar}
+        >
+          Limpar
+        </Button>
+      </div>
+      <div aria-hidden className="h-16 sm:hidden" />
 
       {erroRecomendacao && (
         <div className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
@@ -927,28 +1046,6 @@ export function ForecastSimulator({
       )}
 
       {recomendacao?.melhor && <RecomendacaoDeData dados={recomendacao} />}
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          className="h-12 sm:h-10"
-          disabled={pending}
-          onClick={simular}
-        >
-          {pending ? "Simulando…" : erro ? "Tentar novamente" : "Simular"}
-        </Button>
-        {(resultado || erro) && (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-12 sm:h-10"
-            disabled={pending}
-            onClick={limpar}
-          >
-            Limpar simulação
-          </Button>
-        )}
-      </div>
 
       {resultado && (
         <div className="space-y-3 rounded-lg border border-border bg-surface-low p-3">
