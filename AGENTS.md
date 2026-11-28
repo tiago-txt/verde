@@ -44,6 +44,8 @@ Pastas: `app/` rotas · `components/` · `lib/finance/` lógica pura · `lib/db/
 
 \- Migrations aplicam em banco existente.
 
+\- \*\*Mudança visual só está pronta com comparação por captura de tela** (versão anterior × nova, mesma fixture, desktop e mobile, tema claro e escuro). Números iguais na camada de dados NÃO provam que a tela está certa. Relate o que viu nas capturas; se não puder capturar, diga que NÃO verificou. Trabalhos de UI grandes são entregues em partes pequenas, e o dono aprova cada uma antes da próxima.
+
 
 
 \## 3. REGRAS INVIOLÁVEIS (dados e segurança)
