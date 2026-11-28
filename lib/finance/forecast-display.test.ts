@@ -312,9 +312,18 @@ describe("rotuloDoEixo", () => {
 
   it("cola o sinal no número, sem o vão do espaço não separável", () => {
     expect(visivel(-720_000)).toBe("-7,2 mil");
+    // Versões de ICU discordam entre "72" e "72,0"; o eixo normaliza para "72".
     expect(visivel(-7_200)).toBe("-72");
     expect(visivel(1_265_37)).toBe("1,3 mil");
     expect(visivel(0)).toBe("0");
+  });
+
+  it("remove a casa decimal zerada, seja qual for o ICU", () => {
+    // Versões de ICU discordam no rótulo por extenso ("1 mi" × "1 milhão"),
+    // então o teste cobra só a normalização que é nossa: sem ",0" no fim.
+    for (const valor of [-7_200, 456_789, 100_000_000, 1_000_000]) {
+      expect(rotuloDoEixo(valor)).not.toMatch(/,0(\u00a0|$)/);
+    }
   });
 
   it("conserva o vão antes de mil/milhão", () => {

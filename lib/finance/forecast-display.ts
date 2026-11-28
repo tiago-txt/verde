@@ -71,12 +71,15 @@ export function rotuloDoEixo(valorCentavos: number): string {
   // O Intl usa espaço não separável entre o sinal e o número, e o Recharts
   // colapsa espaços normais no início do rótulo ("-7,8mil"). Por isso:
   // 1) troca todo espaço por NBSP (preserva o vão antes de "mil");
-  // 2) cola o sinal no número usando o próprio NBSP já existente.
+  // 2) cola o sinal no número usando o próprio NBSP já existente;
+  // 3) remove a casa decimal zerada (versões de ICU discordam: umas mostram
+  //    "72", outras "72,0" — o eixo prefere "72" nos dois casos).
   return formatCurrencyCompact(valorCentavos)
     .replace("R$", "")
     .replace(/[\s\u00a0]+/g, "\u00a0")
     .trim()
-    .replace(/^([-\u2212+])\u00a0+/, "$1");
+    .replace(/^([-\u2212+])\u00a0+/, "$1")
+    .replace(/,0(?=\u00a0|$)/, "");
 }
 
 /**
