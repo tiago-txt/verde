@@ -148,5 +148,5 @@ float para dinheiro · query fora de `scopedDb` · `workspace\_id` vindo do clie
 
 \## 8. RELATÓRIO FINAL
 
-1\. O que foi feito. 2. Planejados × alterados (`git diff --stat`). 3. Verificações rodadas (comandos e resultados reais). 4. O que NÃO foi possível verificar. 5. Suposições. 6. Problemas fora do escopo (sem corrigir). 7. Próximo passo. 8. Sugestão do commit (incluindo git add com os arquivos que foram alterados)
+1\. O que foi feito. 2. Planejados × alterados (`git diff --stat`). 3. Verificações rodadas (comandos e resultados reais). 4. O que NÃO foi possível verificar. 5. Suposições. 6. Problemas fora do escopo (sem corrigir). 7. Próximo passo. 8. Sugestão do commit (incluindo git add com os arquivos que foram alterados, os arquivos devem ser separados por "")
 
