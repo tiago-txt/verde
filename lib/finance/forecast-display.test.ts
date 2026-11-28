@@ -3,6 +3,7 @@ import { addMonths } from "@/lib/dates";
 import {
   descreverItemDoSimulador,
   diferencasMensais,
+  dominioComFolga,
   fechamentoDoMes,
   fraseDoAlerta,
   fraseDoVeredito,
@@ -11,6 +12,7 @@ import {
   resumoDoAumento,
   resumoDoReajuste,
   resumoDoTopo,
+  rotuloDoEixo,
 } from "./forecast-display";
 import { type ForecastProjection } from "./forecast";
 
@@ -124,6 +126,64 @@ describe("resumoDoTopo", () => {
     );
     expect(negativo.situacao).toBe("negativo");
     expect(negativo.menor.saldo).toBe(-40_00);
+  });
+});
+
+describe("rotuloDoEixo", () => {
+  /** Troca NBSP por espaço só para comparar o texto visível. */
+  const visivel = (valor: number) => rotuloDoEixo(valor).replace(/\u00a0/g, " ");
+
+  it("cola o sinal no número, sem o vão do espaço não separável", () => {
+    expect(visivel(-720_000)).toBe("-7,2 mil");
+    expect(visivel(-7_200)).toBe("-72");
+    expect(visivel(1_265_37)).toBe("1,3 mil");
+    expect(visivel(0)).toBe("0");
+  });
+
+  it("conserva o vão antes de mil/milhão", () => {
+    expect(visivel(-780_000)).toBe("-7,8 mil");
+    expect(visivel(1_400_00)).toBe("1,4 mil");
+  });
+
+  it("não deixa espaço depois do sinal em nenhum caso", () => {
+    for (const valor of [-720_000, -126_537, -1_000, 0, 80_000, 456_789]) {
+      expect(rotuloDoEixo(valor)).not.toMatch(/^[-\u2212+][\s\u00a0]/);
+    }
+  });
+
+  it("não deixa nenhum espaço removível no começo do rótulo", () => {
+    // O Recharts apara espaços comuns no início do rótulo do eixo; NBSP fica.
+    for (const valor of [-780_000, -340_000, 1_400_000]) {
+      expect(rotuloDoEixo(valor)).not.toMatch(/^[\s]/);
+    }
+  });
+});
+
+describe("dominioComFolga", () => {
+  it("dá respiro para a margem não ficar colada na borda", () => {
+    const [baixo, alto] = dominioComFolga(0, 800_000, 0);
+    expect(baixo).toBeLessThan(0);
+    expect(alto).toBeGreaterThan(800_000);
+  });
+
+  it("inclui a margem quando ela fica acima de toda a série", () => {
+    const [baixo, alto] = dominioComFolga(100_000, 200_000, 500_000);
+    expect(baixo).toBeLessThanOrEqual(100_000);
+    expect(alto).toBeGreaterThan(500_000);
+  });
+
+  it("inclui a margem quando ela fica abaixo de toda a série negativa", () => {
+    const [baixo, alto] = dominioComFolga(-300_000, -100_000, 0);
+    expect(baixo).toBeLessThan(-300_000);
+    expect(alto).toBeGreaterThanOrEqual(0);
+  });
+
+  it("dá piso de folga para séries quase planas", () => {
+    const [baixo, alto] = dominioComFolga(100, 100, 100);
+    // Piso de amplitude de 1.000 centavos, 8% de folga de cada lado.
+    expect(alto - baixo).toBeGreaterThanOrEqual(160);
+    expect(baixo).toBeLessThan(100);
+    expect(alto).toBeGreaterThan(100);
   });
 });
 

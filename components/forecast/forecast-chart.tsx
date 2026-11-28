@@ -15,8 +15,8 @@ import {
   YAxis,
 } from "recharts";
 import { X } from "lucide-react";
-import { formatCurrency, formatCurrencyCompact, formatDate, formatMonthShort } from "@/lib/format";
-import { monthTicks } from "@/lib/finance/forecast-display";
+import { formatCurrency, formatDate, formatMonthShort } from "@/lib/format";
+import { monthTicks, dominioComFolga, rotuloDoEixo } from "@/lib/finance/forecast-display";
 import { ForecastLegend } from "./forecast-legend";
 import {
   saldoNaData,
@@ -50,19 +50,27 @@ function TooltipContent({
   if (!row) return null;
   const temFaixa = row.faixa > 0;
 
+  // Rótulo e valor em linhas separadas: um valor negativo nunca é espremido
+  // contra o texto e quebrado no meio.
   return (
-    <div className="max-w-56 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
+    <div className="w-52 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
       <p className="font-medium">{formatDate(String(label ?? row.data))}</p>
-      <p className="tabular mt-1 text-sm font-semibold">
-        {temFaixa
-          ? `Pior caso: ${formatCurrency(row.pior)}`
-          : formatCurrency(row.pior)}
-      </p>
-      {temFaixa && (
-        <p className="tabular text-muted-foreground">
-          Melhor caso: {formatCurrency(row.melhor)}
-        </p>
-      )}
+      <div className="mt-1 space-y-0.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted-foreground">
+            {temFaixa ? "Pior caso" : "Saldo"}
+          </span>
+          <span className="tabular text-sm font-semibold">
+            {formatCurrency(row.pior)}
+          </span>
+        </div>
+        {temFaixa && (
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-muted-foreground">Melhor caso</span>
+            <span className="tabular">{formatCurrency(row.melhor)}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -79,6 +87,13 @@ export function ForecastChart({
   const saldos = data.flatMap((point) => [point.pior, point.melhor]);
   const min = Math.min(...saldos, projection.margem);
   const max = Math.max(...saldos, projection.margem);
+  // Folga no domínio: sem ela a linha da margem encosta no eixo inferior
+  // quando o saldo nunca fica negativo, e some.
+  const [dominioMin, dominioMax] = dominioComFolga(
+    min,
+    max,
+    projection.margem,
+  );
   const temFaixa = data.some((point) => point.faixa > 0);
   // Os rótulos do eixo X são escolhidos entre pontos que existem na série:
   // o eixo é de categoria, então `ticks` precisa apontar para datas reais.
@@ -145,17 +160,15 @@ export function ForecastChart({
               minTickGap={24}
             />
             <YAxis
-              tickFormatter={(value) =>
-                formatCurrencyCompact(Number(value)).replace("R$", "").trim()
-              }
+              tickFormatter={(value) => rotuloDoEixo(Number(value))}
               tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
               width={52}
-              domain={[min, max]}
+              domain={[dominioMin, dominioMax]}
             />
             <ReferenceArea
-              y1={min}
+              y1={dominioMin}
               y2={projection.margem}
               fill="hsl(var(--destructive))"
               fillOpacity={0.1}

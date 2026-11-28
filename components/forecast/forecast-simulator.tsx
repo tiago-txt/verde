@@ -5,6 +5,8 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -23,12 +25,15 @@ import { simulateScenarioAction } from "@/lib/actions/forecast";
 import { addMonths } from "@/lib/dates";
 import {
   formatCurrency,
-  formatCurrencyCompact,
   formatDate,
   formatMonth,
   formatMonthShort,
 } from "@/lib/format";
-import { monthTicks } from "@/lib/finance/forecast-display";
+import {
+  dominioComFolga,
+  monthTicks,
+  rotuloDoEixo,
+} from "@/lib/finance/forecast-display";
 import { ForecastLegend } from "./forecast-legend";
 import {
   opcoesDoSimulador,
@@ -79,15 +84,23 @@ function ComparisonTooltip({
   const row = payload[0]?.payload;
   if (!row) return null;
 
+  // Rótulo e valor em colunas: valor negativo não é espremido nem quebrado
+  // no meio (o "R$" do Intl já traz espaço não separável).
   return (
-    <div className="max-w-56 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
+    <div className="w-56 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
       <p className="font-medium">{formatDate(String(label ?? row.data))}</p>
-      <p className="tabular mt-1 text-muted-foreground">
-        Sem a simulação: {formatCurrency(row.antes)}
-      </p>
-      <p className="tabular text-sm font-semibold">
-        Com a simulação: {formatCurrency(row.depois)}
-      </p>
+      <div className="mt-1 space-y-0.5">
+        <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
+          <span>Sem a simulação</span>
+          <span className="tabular">{formatCurrency(row.antes)}</span>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-semibold">Com a simulação</span>
+          <span className="tabular text-sm font-semibold">
+            {formatCurrency(row.depois)}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -156,6 +169,24 @@ export function ForecastSimulator({
         5,
       ).filter((tick) => resultado.serie.some((point) => point.data === tick))
     : [];
+  const margem = data.projection.margem;
+  const dominioDoResultado: [number, number] | null = resultado
+    ? dominioComFolga(
+        Math.min(
+          margem,
+          ...resultado.serie.map((point) =>
+            Math.min(point.antes, point.depois),
+          ),
+        ),
+        Math.max(
+          margem,
+          ...resultado.serie.map((point) =>
+            Math.max(point.antes, point.depois),
+          ),
+        ),
+        margem,
+      )
+    : null;
   const parcelasEfetivas = Number.isFinite(parcelas)
     ? Math.min(60, Math.max(1, Math.trunc(parcelas)))
     : 1;
@@ -777,14 +808,23 @@ export function ForecastSimulator({
                   minTickGap={24}
                 />
                 <YAxis
-                  tickFormatter={(value) =>
-                    formatCurrencyCompact(Number(value)).replace("R$", "").trim()
-                  }
+                  tickFormatter={(value) => rotuloDoEixo(Number(value))}
                   tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                   width={52}
-                  domain={["auto", "auto"]}
+                  domain={dominioDoResultado ?? ["auto", "auto"]}
+                />
+                <ReferenceArea
+                  y1={dominioDoResultado?.[0] ?? 0}
+                  y2={margem}
+                  fill="hsl(var(--destructive))"
+                  fillOpacity={0.1}
+                />
+                <ReferenceLine
+                  y={margem}
+                  stroke="hsl(var(--destructive))"
+                  strokeDasharray="4 4"
                 />
                 <Tooltip
                   content={(props) => (

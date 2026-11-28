@@ -1,5 +1,10 @@
 import { addMonths, monthRange } from "@/lib/dates";
-import { formatCurrency, formatDate, formatMonthShort } from "@/lib/format";
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  formatDate,
+  formatMonthShort,
+} from "@/lib/format";
 import type { ForecastMonth, ForecastProjection } from "./forecast";
 
 /**
@@ -13,6 +18,45 @@ import type { ForecastMonth, ForecastProjection } from "./forecast";
 
 /** Prefixo único de tudo que olha para a frente a partir de hoje. */
 export const PREFIXO_DA_FRENTE = "A partir de hoje, ";
+
+/**
+ * Rótulo do eixo Y em "R$ X mil", com o sinal colado no número.
+ *
+ * O `Intl` usa espaço não separável (U+00A0) entre o sinal e o valor, e no
+ * `compact` sobra um vão depois do "-" (`"- 7,2 mil"`). Aqui o sinal é
+ * recolado: `"-7,2 mil"`.
+ */
+export function rotuloDoEixo(valorCentavos: number): string {
+  // O Intl usa espaço não separável entre o sinal e o número, e o Recharts
+  // colapsa espaços normais no início do rótulo ("-7,8mil"). Por isso:
+  // 1) troca todo espaço por NBSP (preserva o vão antes de "mil");
+  // 2) cola o sinal no número usando o próprio NBSP já existente.
+  return formatCurrencyCompact(valorCentavos)
+    .replace("R$", "")
+    .replace(/[\s\u00a0]+/g, "\u00a0")
+    .trim()
+    .replace(/^([-\u2212+])\u00a0+/, "$1");
+}
+
+/**
+ * Domínio do eixo Y com folga, para a margem de segurança e os extremos não
+ * ficarem colados na borda. A folga é proporcional à amplitude da série, com
+ * um piso para séries quase planas.
+ *
+ * Não arredonda nem ancora no zero: quem manda é a série real. Só garante que
+ * a margem caiba dentro do desenho com respiro acima e abaixo.
+ */
+export function dominioComFolga(
+  min: number,
+  max: number,
+  margem: number,
+): [number, number] {
+  const base = Math.min(min, max, margem);
+  const topo = Math.max(min, max, margem);
+  const amplitude = Math.max(topo - base, Math.abs(topo) * 0.02, 1_000);
+  const folga = amplitude * 0.08;
+  return [Math.floor(base - folga), Math.ceil(topo + folga)];
+}
 
 /**
  * Datas do eixo X: o último dia de cada mês escolhido, em passo regular de
