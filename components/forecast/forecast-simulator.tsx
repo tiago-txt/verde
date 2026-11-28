@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Calculator, ChevronDown } from "lucide-react";
+import { Calculator, ChevronDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -20,8 +20,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { CurrencyInput } from "@/components/currency-input";
 import { DatePicker } from "@/components/calendar/date-picker";
+import { EntityTile } from "@/components/entity-tile";
 import { FormError } from "@/components/form-feedback";
-import { simulateScenarioAction } from "@/lib/actions/forecast";
+import { simulateScenarioAction, recomendarDataDaCompraAction } from "@/lib/actions/forecast";
 import { addMonths } from "@/lib/dates";
 import {
   formatCurrency,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/format";
 import {
   dominioComFolga,
+  descreverItemDoSimulador,
   monthTicks,
   rotuloDoEixo,
 } from "@/lib/finance/forecast-display";
@@ -40,11 +42,86 @@ import {
   type ForecastComparisonPoint,
 } from "@/lib/finance/forecast";
 import { cn } from "@/lib/utils";
+import type { RecomendacaoDeCompra } from "@/lib/finance/purchase-date";
 import type {
   ForecastData,
   ForecastScenarioInput,
   ForecastScenarioResult,
 } from "@/lib/db/queries/forecast";
+
+/**
+ * Recomendação de data para a compra: qual mês pesa menos. Só apresenta o
+ * resultado de `recomendarDataDaCompra`; nenhum número é calculado aqui.
+ */
+function RecomendacaoDeData({ dados }: { dados: RecomendacaoDeCompra }) {
+  const melhor = dados.melhor;
+  if (!melhor) return null;
+  const tresPrimeiros = dados.candidatos.slice(0, 3);
+  const mesAtual = dados.candidatos.find((c) => c.mes === dados.mesAtual);
+
+  return (
+    <section
+      className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3"
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-2">
+        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">
+            {dados.melhorAte && dados.melhorAte.mes !== melhor.mes
+              ? `A partir de ${formatMonth(melhor.mes)}, até ${formatMonth(dados.melhorAte.mes)}`
+              : `Melhor data: ${formatMonth(melhor.mes)}`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Menor saldo de {formatCurrency(melhor.menorSaldo)} em{" "}
+            {formatDate(melhor.menorData)}, com as parcelas até{" "}
+            {formatDate(melhor.fimDaJanela)}
+            {melhor.criaNegativo
+              ? " — fica abaixo da margem."
+              : " — sem ficar negativo."}
+          </p>
+        </div>
+      </div>
+
+      {mesAtual && mesAtual.mes !== melhor.mes && (
+        <p className="text-xs text-muted-foreground">
+          Comprando em {formatMonth(mesAtual.mes)}, o menor saldo seria{" "}
+          {formatCurrency(mesAtual.menorSaldo)}
+          {mesAtual.criaNegativo ? " (abaixo da margem)" : ""}.
+        </p>
+      )}
+
+      <details className="text-xs">
+        <summary className="cursor-pointer select-none py-2 text-muted-foreground">
+          Ver os primeiros meses
+        </summary>
+        <ol className="mt-1 space-y-1">
+          {tresPrimeiros.map((candidato) => (
+            <li
+              key={candidato.mes}
+              className="flex items-baseline justify-between gap-2"
+            >
+              <span className="truncate">{formatMonth(candidato.mes)}</span>
+              <span
+                className={cn(
+                  "tabular shrink-0",
+                  candidato.criaNegativo && "text-error-text",
+                )}
+              >
+                mínimo {formatCurrency(candidato.menorSaldo)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </details>
+
+      <p className="text-xs text-muted-foreground">
+        Considera salário, parcelas em andamento, faturas e orçamentos já
+        previstos.
+      </p>
+    </section>
+  );
+}
 
 export type ForecastSimulatorCard = {
   id: string;
@@ -54,6 +131,8 @@ export type ForecastSimulatorCard = {
 export type ForecastSimulatorCategory = {
   id: string;
   nome: string;
+  icone?: string;
+  cor?: string;
 };
 
 type ForecastSimulatorProps = {
@@ -148,6 +227,7 @@ export function ForecastSimulator({
 
   const [reajusteAtivo, setReajusteAtivo] = useState(false);
   const [reajustePercentual, setReajustePercentual] = useState(25);
+  const [reajusteInicio, setReajusteInicio] = useState(hoje.slice(0, 7));
   const [despesasSel, setDespesasSel] = useState<string[]>([]);
   const [orcamentosSel, setOrcamentosSel] = useState<string[]>([]);
 
@@ -156,8 +236,24 @@ export function ForecastSimulator({
   );
   const [erro, setErro] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [recomendacao, setRecomendacao] = useState<RecomendacaoDeCompra | null>(
+    null,
+  );
+  const [recomendando, setRecomendando] = useState(false);
+  const [erroRecomendacao, setErroRecomendacao] = useState<string | null>(null);
 
   const grupoSalario = salarioGrupo || opcoes.receitas[0]?.id || "";
+  const categoriaDaOpcao = (id?: string | null) => {
+    const encontrada = id ? categorias.find((c) => c.id === id) : undefined;
+    return encontrada
+      ? {
+          id: encontrada.id,
+          nome: encontrada.nome,
+          icone: encontrada.icone,
+          cor: encontrada.cor,
+        }
+      : { id: null, nome: "Sem categoria" };
+  };
   const opcaoSalario = opcoes.receitas.find(
     (opcao) => opcao.id === grupoSalario,
   );
@@ -278,6 +374,7 @@ export function ForecastSimulator({
         percentual: reajustePercentual,
         despesaIds: despesasSel,
         budgetIds: orcamentosSel,
+        inicio: reajusteInicio,
       };
     }
 
@@ -301,6 +398,34 @@ export function ForecastSimulator({
     });
   }
 
+  function recomendarData() {
+    if (valorCompra <= 0 || !destino) return;
+    setErroRecomendacao(null);
+    setRecomendando(true);
+    const diaDoMes = Number(dataCompra.slice(8, 10)) || 1;
+    recomendarDataDaCompraAction({
+      valor: valorCompra,
+      parcelas: parcelasEfetivas,
+      contaId: destino.startsWith("conta:")
+        ? destino.slice("conta:".length)
+        : null,
+      cartaoId: destino.startsWith("cartao:")
+        ? destino.slice("cartao:".length)
+        : null,
+      categoriaId: categoriaId || null,
+      diaDoMes,
+    })
+      .then((resposta) => {
+        if (!resposta.ok) {
+          setErroRecomendacao(resposta.error);
+          return;
+        }
+        setRecomendacao(resposta.recomendacao);
+      })
+      .catch(() => setErroRecomendacao("Não foi possível calcular agora."))
+      .finally(() => setRecomendando(false));
+  }
+
   function limpar() {
     setCompraAtiva(false);
     setValorCompra(0);
@@ -314,10 +439,13 @@ export function ForecastSimulator({
     setSalarioInicio(hoje.slice(0, 7));
     setReajusteAtivo(false);
     setReajustePercentual(25);
+    setReajusteInicio(hoje.slice(0, 7));
     setDespesasSel([]);
     setOrcamentosSel([]);
     setResultado(null);
     setErro(null);
+    setRecomendacao(null);
+    setErroRecomendacao(null);
   }
 
   if (contas.length === 0 && cartoes.length === 0) {
@@ -401,6 +529,17 @@ export function ForecastSimulator({
                 value={dataCompra}
                 onChange={setDataCompra}
               />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-12 px-0 text-xs sm:h-8"
+                disabled={recomendando || valorCompra <= 0 || !destino}
+                onClick={recomendarData}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                {recomendando ? "Calculando…" : "Qual data pesa menos?"}
+              </Button>
             </div>
             <div className="space-y-1">
               <Label htmlFor="sim-compra-destino" className="text-xs">
@@ -476,21 +615,41 @@ export function ForecastSimulator({
         {salarioAtivo && opcoes.receitas.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor="sim-salario-receita" className="text-xs">
-                Receita
-              </Label>
-              <NativeSelect
-                id="sim-salario-receita"
-                value={grupoSalario}
-                onChange={(event) => setSalarioGrupo(event.target.value)}
+              <span className="text-xs font-medium">Receita</span>
+              <div
+                role="radiogroup"
+                aria-label="Receita do aumento"
+                className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-border p-2"
               >
-                {opcoes.receitas.map((receita) => (
-                  <option key={receita.id} value={receita.id}>
-                    {receita.descricao} · {formatCurrency(receita.valorMensal)}
-                    /mês
-                  </option>
-                ))}
-              </NativeSelect>
+                {opcoes.receitas.map((receita) => {
+                  const selecionada = receita.id === grupoSalario;
+                  return (
+                    <button
+                      key={receita.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selecionada}
+                      onClick={() => setSalarioGrupo(receita.id)}
+                      className={cn(
+                        "flex min-h-12 w-full items-center gap-2 rounded px-1 text-left text-sm hover:bg-accent sm:min-h-9",
+                        selecionada && "bg-accent",
+                      )}
+                    >
+                      <EntityTile
+                        kind="categoria"
+                        entity={categoriaDaOpcao(receita.categoriaId)}
+                        size="xs"
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {receita.descricao}
+                      </span>
+                      <span className="tabular shrink-0 text-xs text-muted-foreground">
+                        {descreverItemDoSimulador(receita).valor}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
               {opcaoSalario && (
                 <p className="text-xs text-muted-foreground">
                   {opcaoSalario.ocorrencias}{" "}
@@ -587,24 +746,42 @@ export function ForecastSimulator({
         {reajusteAtivo &&
           (opcoes.despesas.length > 0 || opcoes.orcamentos.length > 0) && (
             <div className="space-y-3">
-              <div className="max-w-40 space-y-1">
-                <Label htmlFor="sim-reajuste-percentual" className="text-xs">
-                  Reajuste
-                </Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="sim-reajuste-percentual"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={1000}
-                    value={reajustePercentual}
-                    className="h-12 sm:h-11"
-                    onChange={(event) =>
-                      setReajustePercentual(Number(event.target.value) || 0)
-                    }
-                  />
-                  <span className="text-xs text-muted-foreground">%</span>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="sim-reajuste-percentual" className="text-xs">
+                    Reajuste
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="sim-reajuste-percentual"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={1000}
+                      value={reajustePercentual}
+                      className="h-12 sm:h-11"
+                      onChange={(event) =>
+                        setReajustePercentual(Number(event.target.value) || 0)
+                      }
+                    />
+                    <span className="text-xs text-muted-foreground">%</span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="sim-reajuste-inicio" className="text-xs">
+                    A partir de
+                  </Label>
+                  <NativeSelect
+                    id="sim-reajuste-inicio"
+                    value={reajusteInicio}
+                    onChange={(event) => setReajusteInicio(event.target.value)}
+                  >
+                    {mesesDoHorizonte(hoje, fim).map((mes) => (
+                      <option key={mes} value={mes}>
+                        {formatMonth(mes)}
+                      </option>
+                    ))}
+                  </NativeSelect>
                 </div>
               </div>
 
@@ -650,11 +827,16 @@ export function ForecastSimulator({
                           }
                           aria-label={`Reajustar ${opcao.descricao}`}
                         />
+                        <EntityTile
+                          kind="categoria"
+                          entity={categoriaDaOpcao(opcao.categoriaId)}
+                          size="xs"
+                        />
                         <span className="min-w-0 flex-1 truncate">
                           {opcao.descricao}
                         </span>
                         <span className="tabular shrink-0 text-xs text-muted-foreground">
-                          {formatCurrency(opcao.valorMensal)}/mês
+                          {descreverItemDoSimulador(opcao).valor}
                         </span>
                       </label>
                     ))}
@@ -703,11 +885,20 @@ export function ForecastSimulator({
                           }
                           aria-label={`Reajustar orçamento ${opcao.descricao}`}
                         />
+                        <EntityTile
+                          kind="orcamento"
+                          entity={{
+                            id: opcao.id,
+                            nome: opcao.descricao,
+                            icone: "Target",
+                          }}
+                          size="xs"
+                        />
                         <span className="min-w-0 flex-1 truncate">
                           {opcao.descricao}
                         </span>
                         <span className="tabular shrink-0 text-xs text-muted-foreground">
-                          {formatCurrency(opcao.valorMensal)}/mês
+                          {descreverItemDoSimulador(opcao).valor}
                         </span>
                       </label>
                     ))}
@@ -719,6 +910,23 @@ export function ForecastSimulator({
       </div>
 
       <FormError message={erro} />
+
+      {erroRecomendacao && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
+          <p className="text-error-text">{erroRecomendacao}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-1 h-12 sm:h-8"
+            onClick={recomendarData}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
+      {recomendacao?.melhor && <RecomendacaoDeData dados={recomendacao} />}
 
       <div className="flex flex-wrap gap-2">
         <Button

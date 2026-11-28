@@ -9,6 +9,7 @@ import { listAllCategories } from "@/lib/db/queries/categories";
 import {
   getForecastData,
   invalidateForecastCache,
+  recomendarDataDaCompra,
   saveForecastPreferences,
   simulateForecast,
   simulateScenario,
@@ -16,6 +17,7 @@ import {
   type ForecastScenarioInput,
   type ForecastScenarioResult,
 } from "@/lib/db/queries/forecast";
+import type { RecomendacaoDeCompra } from "@/lib/finance/purchase-date";
 import {
   causasDoPeriodo,
   encontrarRecuperacao,
@@ -264,6 +266,8 @@ const scenarioSchema = z.object({
         .max(1000, "O percentual máximo é 1000%"),
       despesaIds: z.array(z.string().min(1).max(200)).max(200),
       budgetIds: z.array(idSchema).max(200),
+      /** Primeiro mês do reajuste (YYYY-MM). Ausente = desde o começo. */
+      inicio: monthKeySchema.optional(),
     })
     .nullable(),
 });
@@ -271,6 +275,65 @@ const scenarioSchema = z.object({
 export type ForecastScenarioActionResult =
   | { ok: true; result: ForecastScenarioResult }
   | { ok: false; error: string };
+
+const recomendacaoSchema = z.object({
+  valor: z.number().int().positive().max(999_999_999_99),
+  parcelas: z.number().int().min(1).max(60),
+  contaId: idSchema.nullable(),
+  cartaoId: idSchema.nullable(),
+  categoriaId: idSchema.nullable(),
+  diaDoMes: z.number().int().min(1).max(31),
+});
+
+export async function recomendarDataDaCompraAction(input: {
+  valor: number;
+  parcelas: number;
+  contaId: string | null;
+  cartaoId: string | null;
+  categoriaId: string | null;
+  diaDoMes: number;
+}): Promise<
+  { ok: true; recomendacao: RecomendacaoDeCompra } | { ok: false; error: string }
+> {
+  const user = await requireUser();
+  const parsed = recomendacaoSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Compra inválida.",
+    };
+  }
+  const dados = parsed.data;
+  if (Boolean(dados.contaId) === Boolean(dados.cartaoId)) {
+    return { ok: false, error: "Escolha a conta ou o cartão da compra." };
+  }
+  const contas = new Set(
+    listAllAccounts(user.workspaceId).map((account) => account.id),
+  );
+  if (dados.contaId && !contas.has(dados.contaId)) {
+    return { ok: false, error: "Conta inválida para este workspace." };
+  }
+  if (dados.cartaoId && !getCardById(user.workspaceId, dados.cartaoId)) {
+    return { ok: false, error: "Cartão inválido para este workspace." };
+  }
+  if (
+    dados.categoriaId &&
+    !listAllCategories(user.workspaceId).some(
+      (category) => category.id === dados.categoriaId,
+    )
+  ) {
+    return { ok: false, error: "Categoria inválida para este workspace." };
+  }
+
+  return {
+    ok: true,
+    recomendacao: recomendarDataDaCompra(
+      user.workspaceId,
+      user.id,
+      dados,
+    ),
+  };
+}
 
 export async function simulateScenarioAction(
   input: ForecastScenarioInput,

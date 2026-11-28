@@ -547,12 +547,14 @@ describe("simulador da previsão", () => {
         descricao: "Freela avulso",
         valorMensal: 90_000,
         ocorrencias: 1,
+        categoriaId: null,
       },
       {
         id: "rec-salario",
         descricao: "Salário",
         valorMensal: 500_000,
         ocorrencias: 2,
+        categoriaId: null,
       },
     ]);
     expect(opcoes.despesas).toEqual([
@@ -561,6 +563,7 @@ describe("simulador da previsão", () => {
         descricao: "Aluguel",
         valorMensal: 150_000,
         ocorrencias: 1,
+        categoriaId: null,
       },
     ]);
     expect(opcoes.orcamentos).toEqual([
@@ -569,6 +572,7 @@ describe("simulador da previsão", () => {
         descricao: "Mercado",
         valorMensal: 80_000,
         ocorrencias: 1,
+        categoriaId: null,
       },
     ]);
   });
@@ -607,6 +611,7 @@ describe("simulador da previsão", () => {
         descricao: "Mensalidade",
         valorMensal: 50_000,
         ocorrencias: 2,
+        categoriaId: null,
       },
     ]);
   });

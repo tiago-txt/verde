@@ -763,6 +763,8 @@ export type ForecastSimulatorOption = {
   descricao: string;
   valorMensal: number;
   ocorrencias: number;
+  /** Categoria do evento, quando ele tem uma. Só para a pastilha. */
+  categoriaId?: string | null;
 };
 
 export type ForecastSimulatorOptions = {
@@ -864,6 +866,7 @@ function opcoesDosGrupos(
         descricao: modelo ? rotulo(modelo) : "",
         valorMensal: Math.round(total / Math.max(1, meses.size)),
         ocorrencias: grupo.length,
+        categoriaId: modelo?.categoriaId ?? null,
       };
     })
     .sort((a, b) => a.descricao.localeCompare(b.descricao));

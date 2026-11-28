@@ -21,7 +21,12 @@ export default async function ForecastRoute() {
     .map((card) => ({ id: card.id, nome: card.nome }));
   const categorias = listAllCategories(user.workspaceId)
     .filter((categoria) => categoria.tipo === "despesa" && !categoria.deletedAt)
-    .map((categoria) => ({ id: categoria.id, nome: categoria.nome }));
+    .map((categoria) => ({
+      id: categoria.id,
+      nome: categoria.nome,
+      icone: categoria.icone,
+      cor: categoria.cor,
+    }));
 
   return (
     <div className="space-y-4">

@@ -54,6 +54,11 @@ import {
   type ForecastSimulation,
 } from "@/lib/finance/forecast";
 import { buildInstallmentPlan } from "@/lib/finance/installments";
+import {
+  mesesCandidatos,
+  recomendarDataDaCompra as recomendarDataDaCompraPura,
+  type RecomendacaoDeCompra,
+} from "@/lib/finance/purchase-date";
 import { generateRecurrenceDates } from "@/lib/finance/recurrence";
 import { datasDaFatura, faturaDaCompra } from "@/lib/finance/cards";
 import { listAllCategories } from "./categories";
@@ -1035,6 +1040,8 @@ export type ForecastScenarioInput = {
     percentual: number;
     despesaIds: string[];
     budgetIds: string[];
+    /** Primeiro mês do reajuste (YYYY-MM). Ausente = desde o começo. */
+    inicio?: string;
   } | null;
 };
 
@@ -1048,6 +1055,50 @@ export type ForecastScenarioResult = {
   novosPeriodos: { inicio: string; fim: string; menorSaldo: number }[];
   eventosAdicionados: number;
 };
+
+/**
+ * Datas candidatas para a compra simulada. Reaproveita `buildDraftForecastEvents`
+ * (a mesma montagem da simulação) e `recomendarDataDaCompra`. Não grava nada.
+ */
+export function recomendarDataDaCompra(
+  workspaceId: string,
+  userId: string,
+  compra: {
+    valor: number;
+    parcelas: number;
+    contaId: string | null;
+    cartaoId: string | null;
+    categoriaId: string | null;
+    diaDoMes: number;
+  },
+  overrides: ForecastOverrides = {},
+): RecomendacaoDeCompra {
+  const data = getForecastData(workspaceId, userId, overrides);
+  const base = construirProjecao({
+    ...data.projection.entrada,
+    incluirEstimativas: true,
+  });
+  const meses = mesesCandidatos(base.entrada.hoje, base.fim, 24);
+
+  return recomendarDataDaCompraPura({
+    base,
+    margem: data.prefs.margem,
+    meses,
+    diaDoMes: compra.diaDoMes,
+    criarEventos: (dia) =>
+      buildDraftForecastEvents(workspaceId, {
+        tipo: "despesa",
+        descricao: "Compra simulada",
+        valor: compra.valor,
+        data: dia,
+        parcelas: compra.parcelas,
+        baseValor: "total",
+        contaId: compra.contaId,
+        cartaoId: compra.cartaoId,
+        categoriaId: compra.categoriaId,
+      }),
+  });
+}
 
 /**
  * Simulação combinada da Previsão: compra parcelada, aumento de receita e
@@ -1103,8 +1154,15 @@ export function simulateScenario(
       ...input.reajuste.despesaIds.map((id) => gruposBase.despesas.get(id)),
       ...input.reajuste.budgetIds.map((id) => gruposBase.orcamentos.get(id)),
     ].filter((grupo): grupo is ForecastEvent[] => Boolean(grupo));
+    const todos = eventosDeReajuste(selecionados, input.reajuste.percentual);
+    // A partir do mês escolhido: os eventos anteriores ao início ficam de fora.
+    const inicio = input.reajuste.inicio
+      ? `${input.reajuste.inicio}-01`
+      : null;
     eventos.push(
-      ...eventosDeReajuste(selecionados, input.reajuste.percentual),
+      ...(inicio
+        ? todos.filter((event) => event.data >= inicio)
+        : todos),
     );
   }
 
