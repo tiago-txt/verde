@@ -1,4 +1,4 @@
-import { addMonths, monthRange } from "@/lib/dates";
+import { addDaysISO, addMonths, monthRange } from "@/lib/dates";
 import {
   formatCurrency,
   formatCurrencyCompact,
@@ -243,6 +243,100 @@ export function fraseDoAlerta(entrada: EntradaDaFraseDoAlerta): string {
     return `${cabeca}${cauda}. Volta ao positivo em ${formatDate(recuperacao.data)} com ${recuperacao.evento.descricao}.`;
   }
   return `${cabeca}${cauda} e sem previsão de recuperação no horizonte.`;
+}
+
+/**
+ * Janela de zoom do gráfico: mantém os pontos entre `dias` a partir de hoje.
+ * `null` significa "tudo" (sem corte).
+ */
+export function janelaDeZoom<T extends { data: string }>(
+  pontos: T[],
+  hoje: string,
+  dias: 90 | 180 | null,
+): T[] {
+  if (dias === null) return pontos;
+  const limite = addDaysISO(hoje, dias);
+  const recortado = pontos.filter(
+    (point) => point.data >= hoje && point.data <= limite,
+  );
+  // Um ponto só não desenha linha: nesse caso, mantém a série inteira para o
+  // usuário não ficar com um gráfico vazio.
+  return recortado.length > 1 ? recortado : pontos;
+}
+
+export type MarcadorDoGrafico = {
+  data: string;
+  saldo: number;
+  rotulo: string;
+};
+
+/**
+ * Marcadores rotulados a partir da série já calculada:
+ *  - menor saldo a partir de hoje;
+ *  - maior entrada (ex.: 13º) depois de hoje;
+ *  - primeira data abaixo da margem.
+ */
+export function marcadoresDoGrafico(
+  pontos: { data: string; pior: number }[],
+  eventos: { data: string; tipo: string; valor: number; descricao: string }[],
+  hoje: string,
+  margem: number,
+): MarcadorDoGrafico[] {
+  const futuros = pontos.filter((point) => point.data >= hoje);
+  if (futuros.length === 0) return [];
+  const marcadores: MarcadorDoGrafico[] = [];
+
+  const menor = futuros.reduce((minimo, point) =>
+    point.pior < minimo.pior ? point : minimo,
+  );
+  marcadores.push({
+    data: menor.data,
+    saldo: menor.pior,
+    rotulo: "Menor saldo",
+  });
+
+  const entradas = eventos.filter(
+    (event) => event.tipo === "entrada" && event.data >= hoje,
+  );
+  const maiorEntrada = entradas.reduce<
+    { data: string; valor: number; descricao: string } | null
+  >(
+    (maior, atual) => (!maior || atual.valor > maior.valor ? atual : maior),
+    null,
+  );
+  if (maiorEntrada) {
+    // A data do evento pode não ter ponto próprio na série (a série só carrega
+    // datas com evento ou fim de mês). Usa o saldo do último ponto até o dia.
+    const ponto =
+      futuros.find((point) => point.data === maiorEntrada.data) ??
+      futuros.filter((point) => point.data <= maiorEntrada.data).at(-1);
+    if (ponto) {
+      marcadores.push({
+        data: maiorEntrada.data,
+        saldo:
+          futuros.find((point) => point.data === maiorEntrada.data)?.pior ??
+          ponto.pior,
+        rotulo: maiorEntrada.descricao,
+      });
+    }
+  }
+
+  const primeiraAbaixo = futuros.find((point) => point.pior < margem);
+  if (primeiraAbaixo) {
+    marcadores.push({
+      data: primeiraAbaixo.data,
+      saldo: primeiraAbaixo.pior,
+      rotulo: "Abaixo da margem",
+    });
+  }
+
+  // Sem dois rótulos na mesma data.
+  const vistos = new Set<string>();
+  return marcadores.filter((marcador) => {
+    if (vistos.has(marcador.data)) return false;
+    vistos.add(marcador.data);
+    return true;
+  });
 }
 
 /**

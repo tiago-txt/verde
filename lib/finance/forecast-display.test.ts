@@ -9,6 +9,8 @@ import {
   fechamentoDoMes,
   fraseDoAlerta,
   fraseDoVeredito,
+  janelaDeZoom,
+  marcadoresDoGrafico,
   monthTicks,
   resumoDaCompra,
   resumoDoAumento,
@@ -177,6 +179,94 @@ describe("contagemDeAlavancasAtivas", () => {
         reajuste: true,
       }),
     ).toBe(3);
+  });
+});
+
+describe("janelaDeZoom", () => {
+  const pontos = [
+    { data: "2026-11-01" },
+    { data: "2026-12-01" },
+    { data: "2027-02-01" },
+    { data: "2027-06-01" },
+  ];
+
+  it("tudo mantém a série inteira", () => {
+    expect(janelaDeZoom(pontos, "2026-11-01", null)).toBe(pontos);
+  });
+
+  it("90 dias corta o que está depois da janela", () => {
+    const recorte = janelaDeZoom(pontos, "2026-11-01", 90);
+    // Nov, dez e o início de fevereiro estão dentro de 90 dias de 01/11.
+    expect(recorte.map((p) => p.data)).toEqual([
+      "2026-11-01",
+      "2026-12-01",
+    ]);
+  });
+
+  it("quando o corte deixa menos de dois pontos, devolve tudo", () => {
+    // Só jun/01 sobra em 180 dias: um ponto não desenha linha.
+    expect(janelaDeZoom(pontos, "2027-05-01", 180)).toBe(pontos);
+  });
+
+  it("quando o corte não sobra ponto, devolve tudo", () => {
+    expect(janelaDeZoom(pontos, "2030-01-01", 90)).toBe(pontos);
+  });
+});
+
+describe("marcadoresDoGrafico", () => {
+  const serie = [
+    { data: "2026-11-01", pior: 500_000 },
+    { data: "2026-12-10", pior: 120_000 },
+    { data: "2027-01-05", pior: -30_000 },
+    { data: "2027-02-10", pior: 400_000 },
+  ];
+
+  it("marca menor saldo, maior entrada e primeira data abaixo da margem", () => {
+    const marcadores = marcadoresDoGrafico(
+      serie,
+      [
+        { data: "2027-01-20", tipo: "entrada", valor: 900_000, descricao: "13º" },
+        { data: "2027-02-10", tipo: "entrada", valor: 200_000, descricao: "Salário" },
+      ],
+      "2026-11-01",
+      0,
+    );
+    // 05/01 é o menor saldo E a primeira data abaixo da margem: fica um só
+    // rótulo. O 13º, em 20/01, entra na sequência.
+    expect(marcadores.map((m) => m.rotulo)).toEqual([
+      "Menor saldo",
+      "13º",
+    ]);
+    expect(marcadores[0]?.data).toBe("2027-01-05");
+  });
+
+  it("marca o 13º quando ele é a maior entrada", () => {
+    const marcadores = marcadoresDoGrafico(
+      serie,
+      [
+        { data: "2027-01-20", tipo: "entrada", valor: 900_000, descricao: "13º" },
+      ],
+      "2026-11-01",
+      0,
+    );
+    const entrada = marcadores.find((m) => m.rotulo === "13º");
+    expect(entrada?.data).toBe("2027-01-20");
+  });
+
+  it("não repete rótulo na mesma data", () => {
+    const marcadores = marcadoresDoGrafico(
+      serie,
+      [{ data: "2027-01-05", tipo: "entrada", valor: 900_000, descricao: "13º" }],
+      "2026-11-01",
+      0,
+    );
+    expect(new Set(marcadores.map((m) => m.data)).size).toBe(marcadores.length);
+  });
+
+  it("sem pontos futuros, não há marcador", () => {
+    expect(
+      marcadoresDoGrafico(serie, [], "2028-01-01", 0),
+    ).toEqual([]);
   });
 });
 

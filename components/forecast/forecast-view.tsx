@@ -17,6 +17,10 @@ import {
   ForecastAlerts,
   ForecastEmptyState,
 } from "./forecast-alerts";
+import {
+  ForecastAlertLine,
+  ForecastNoAlertLine,
+} from "./forecast-alert-line";
 import { ForecastMonthlyTable } from "./forecast-monthly-table";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -98,6 +102,25 @@ export function ForecastView({ data }: { data: ForecastData }) {
             </NativeSelect>
           )}
         </div>
+        {data.alertas.length > 0 ? (
+          <div className="mb-2">
+            <ForecastAlertLine
+              data={data}
+              onVerMovimentacoes={() =>
+                document
+                  .getElementById("movimentacoes-do-dia")
+                  ?.scrollIntoView({ block: "center", behavior: "smooth" })
+              }
+            />
+          </div>
+        ) : (
+          <div className="mb-2">
+            <ForecastNoAlertLine
+              menorSaldo={data.menorSaldo.saldo}
+              menorData={data.menorSaldo.data}
+            />
+          </div>
+        )}
         <ForecastChart
           projection={data.projection}
           projectionCerto={data.projectionCerto}
