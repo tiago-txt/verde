@@ -4,6 +4,7 @@ import {
   formatCurrencyCompact,
   formatDate,
   formatMonthShort,
+  MONTHS_SHORT,
 } from "@/lib/format";
 import type { ForecastMonth, ForecastProjection } from "./forecast";
 
@@ -18,6 +19,37 @@ import type { ForecastMonth, ForecastProjection } from "./forecast";
 
 /** Prefixo único de tudo que olha para a frente a partir de hoje. */
 export const PREFIXO_DA_FRENTE = "A partir de hoje, ";
+
+/**
+ * Rótulo do horizonte pelo mês final, não pela contagem de meses:
+ * `até nov/2027`. Deixa claro até onde a previsão vai.
+ */
+export function rotuloDoHorizonte(fimISO: string): string {
+  const [ano, mes] = fimISO.slice(0, 7).split("-").map(Number);
+  if (!ano || !mes || mes < 1 || mes > 12) return `até ${fimISO}`;
+  return `até ${MONTHS_SHORT[mes - 1]}/${ano}`;
+}
+
+/**
+ * Quantos ajustes estão fora do padrão, para o contador do botão "Ajustes".
+ * Margem acima de zero conta 1; restringir as contas conta 1. Uma só conta
+ * não é um ajuste.
+ */
+export function contagemDeAjustes(entrada: {
+  margem: number;
+  contasSelecionadas: number;
+  totalDeContas: number;
+}): number {
+  let total = 0;
+  if (entrada.margem > 0) total += 1;
+  if (
+    entrada.totalDeContas > 1 &&
+    entrada.contasSelecionadas < entrada.totalDeContas
+  ) {
+    total += 1;
+  }
+  return total;
+}
 
 /**
  * Rótulo do eixo Y em "R$ X mil", com o sinal colado no número.

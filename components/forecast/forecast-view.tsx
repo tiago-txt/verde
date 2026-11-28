@@ -18,35 +18,11 @@ import {
   ForecastEmptyState,
 } from "./forecast-alerts";
 import { ForecastMonthlyTable } from "./forecast-monthly-table";
-import type {
-  ForecastSimulatorCard,
-  ForecastSimulatorCategory,
-} from "./forecast-simulator";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ForecastAlert, ForecastData } from "@/lib/db/queries/forecast";
 
-const ForecastSimulator = dynamic(
-  () =>
-    import("./forecast-simulator").then((module) => module.ForecastSimulator),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-64 animate-pulse rounded-xl bg-muted/30" />
-    ),
-  },
-);
-
-export function ForecastView({
-  data,
-  simulador,
-}: {
-  data: ForecastData;
-  simulador: {
-    cartoes: ForecastSimulatorCard[];
-    categorias: ForecastSimulatorCategory[];
-  };
-}) {
+export function ForecastView({ data }: { data: ForecastData }) {
   const [focus, setFocus] = useState<ForecastAlert | null>(
     data.alertas[0] ?? null,
   );
@@ -85,27 +61,29 @@ export function ForecastView({
           </p>
         )}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Tabs
-            value={view}
-            onValueChange={(value) => setView(value as "total" | "conta")}
-            className="w-full sm:w-auto"
-          >
-            <TabsList className="h-auto p-0.5">
-              <TabsTrigger
-                value="total"
-                className="min-h-12 flex-1 rounded-md sm:min-h-10 data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-1 data-[state=active]:ring-offset-muted"
-              >
-                Total
-              </TabsTrigger>
-              <TabsTrigger
-                value="conta"
-                className="min-h-12 flex-1 rounded-md sm:min-h-10 data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-1 data-[state=active]:ring-offset-muted"
-              >
-                Por conta
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {view === "conta" && (
+          {data.contas.length > 1 ? (
+            <Tabs
+              value={view}
+              onValueChange={(value) => setView(value as "total" | "conta")}
+              className="w-full sm:w-auto"
+            >
+              <TabsList className="h-auto p-0.5">
+                <TabsTrigger
+                  value="total"
+                  className="min-h-12 flex-1 rounded-md sm:min-h-10 data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-1 data-[state=active]:ring-offset-muted"
+                >
+                  Total
+                </TabsTrigger>
+                <TabsTrigger
+                  value="conta"
+                  className="min-h-12 flex-1 rounded-md sm:min-h-10 data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-1 data-[state=active]:ring-offset-muted"
+                >
+                  Por conta
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : null}
+          {data.contas.length > 1 && view === "conta" && (
             <NativeSelect
               value={accountId}
               onChange={(event) => setAccountId(event.target.value)}
@@ -157,12 +135,6 @@ export function ForecastView({
           <ForecastMonthlyTable months={data.meses} />
         </section>
       </div>
-
-      <ForecastSimulator
-        data={data}
-        cartoes={simulador.cartoes}
-        categorias={simulador.categorias}
-      />
     </div>
   );
 }

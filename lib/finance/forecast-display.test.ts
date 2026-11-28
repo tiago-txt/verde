@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addMonths } from "@/lib/dates";
 import {
+  contagemDeAjustes,
   descreverItemDoSimulador,
   diferencasMensais,
   dominioComFolga,
@@ -13,6 +14,7 @@ import {
   resumoDoReajuste,
   resumoDoTopo,
   rotuloDoEixo,
+  rotuloDoHorizonte,
 } from "./forecast-display";
 import { type ForecastProjection } from "./forecast";
 
@@ -90,6 +92,57 @@ describe("monthTicks", () => {
 
   it("quando o horizonte termina antes do fim do mês usa o próprio fim", () => {
     expect(monthTicks("2026-11-15", "2026-11-20", 8)).toEqual(["2026-11-20"]);
+  });
+});
+
+describe("rotuloDoHorizonte", () => {
+  it("mostra o mês final, não a contagem de meses", () => {
+    expect(rotuloDoHorizonte("2027-11-30")).toBe("até nov/2027");
+    expect(rotuloDoHorizonte("2027-05-31")).toBe("até mai/2027");
+  });
+
+  it("não inventa rótulo com data inválida", () => {
+    expect(rotuloDoHorizonte("")).toBe("até ");
+    expect(rotuloDoHorizonte("2027-13-01")).toBe("até 2027-13-01");
+  });
+});
+
+describe("contagemDeAjustes", () => {
+  it("não conta nada no padrão", () => {
+    expect(
+      contagemDeAjustes({
+        margem: 0,
+        contasSelecionadas: 3,
+        totalDeContas: 3,
+      }),
+    ).toBe(0);
+  });
+
+  it("conta margem e restrição de contas", () => {
+    expect(
+      contagemDeAjustes({
+        margem: 50_000,
+        contasSelecionadas: 3,
+        totalDeContas: 3,
+      }),
+    ).toBe(1);
+    expect(
+      contagemDeAjustes({
+        margem: 50_000,
+        contasSelecionadas: 2,
+        totalDeContas: 3,
+      }),
+    ).toBe(2);
+  });
+
+  it("com uma só conta, não trata seleção como ajuste", () => {
+    expect(
+      contagemDeAjustes({
+        margem: 0,
+        contasSelecionadas: 1,
+        totalDeContas: 1,
+      }),
+    ).toBe(0);
   });
 });
 
