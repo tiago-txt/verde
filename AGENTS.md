@@ -142,11 +142,11 @@ O dono usa \*\*regime de caixa com saldo projetado\*\*: o que conta é o dia em 
 
 \## 7. PROIBIDO (resumo)
 
-float para dinheiro · query fora de `scopedDb` · `workspace\_id` vindo do cliente · migration destrutiva ou editada · regra financeira em componente · compra de cartão mexendo no saldo da conta · pagamento de fatura contado como despesa · despesa em âmbar · hexadecimal ou `px` arbitrário · fonte/imagem/CDN externa · novo estilo de modal/toast/pastilha · remover/pular/enfraquecer teste · editar golden test · dados reais no repositório · commit/push · apenas sugira o commit · dependência nova sem aval · texto em inglês · afirmar que testou sem ter rodado.
+float para dinheiro · query fora de `scopedDb` · `workspace\_id` vindo do cliente · migration destrutiva ou editada · regra financeira em componente · compra de cartão mexendo no saldo da conta · pagamento de fatura contado como despesa · despesa em âmbar · hexadecimal ou `px` arbitrário · fonte/imagem/CDN externa · novo estilo de modal/toast/pastilha · remover/pular/enfraquecer teste · editar golden test · dados reais no repositório · commit/push · dependência nova sem aval · texto em inglês · afirmar que testou sem ter rodado.
 
 
 
 \## 8. RELATÓRIO FINAL
 
-1\. O que foi feito. 2. Planejados × alterados (`git diff --stat`). 3. Verificações rodadas (comandos e resultados reais). 4. O que NÃO foi possível verificar. 5. Suposições. 6. Problemas fora do escopo (sem corrigir). 7. Próximo passo.
+1\. O que foi feito. 2. Planejados × alterados (`git diff --stat`). 3. Verificações rodadas (comandos e resultados reais). 4. O que NÃO foi possível verificar. 5. Suposições. 6. Problemas fora do escopo (sem corrigir). 7. Próximo passo. 8. Sugestão do commit 
 
