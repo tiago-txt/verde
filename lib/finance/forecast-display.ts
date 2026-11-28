@@ -26,11 +26,6 @@ export function contagemDeAlavancasAtivas(ativas: {
   return Number(ativas.compra) + Number(ativas.receita) + Number(ativas.reajuste);
 }
 
-/** "jul/27" a partir de um mês YYYY-MM, para resumos curtos. */
-export function mesCurto(mes: string): string {
-  return formatMonthShort(mes);
-}
-
 /** Prefixo único de tudo que olha para a frente a partir de hoje. */
 export const PREFIXO_DA_FRENTE = "A partir de hoje, ";
 

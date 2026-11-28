@@ -239,6 +239,46 @@ Os recortes de conta diferem de propósito entre telas:
   sempre o pior caso (com estimativas) e o resultado compara antes/depois,
   incluindo um resumo mês a mês.
 - A previsão é determinística, em pt-BR, com alternativa textual no gráfico.
+- A página tem duas abas: **Previsão** e **Simulador** (`#simulador` no
+  endereço). A barra de controles é compacta — horizonte 6/12/24 com o mês
+  final (“até nov/2028”), switch de estimativas e **Ajustes** (margem e contas)
+  num popover/sheet com um único “Aplicar”. Com uma só conta, a seleção some e
+  fica um chip estático.
+- Quatro cartões de resposta no topo: saldo hoje, menor saldo a partir de hoje
+  (com data), saldo no mês final e situação (Positivo/Atenção/Negativo). Todos
+  leem a série já calculada, sem recálculo.
+- O alerta vem em **uma frase antes do gráfico**, sempre a partir de hoje, com a
+  ação “Ver movimentações”. O gráfico traz a linha de “hoje”, a margem rotulada,
+  marcadores (menor saldo, maior entrada e primeira data abaixo da margem),
+  chips de zoom (90 dias / 6 meses / Tudo), segmentado de cenário (Ambos /
+  Conservador / Só o certo) e seleção de dia por toque, arraste ou teclado
+  (setas, Enter, Esc, com `aria-live`). O painel “Movimentações do dia” lista
+  descrição, valor, selo Certo/Estimado e o saldo após o dia.
+- A tabela mensal é compacta (Mês, Entradas, Saídas, Saldo final, Mínimo) e
+  “Ver detalhes” expõe o saldo inicial e as liberações de orçamento, de modo que
+  `Inicial + Entradas + Liberações − Saídas = Final`. No celular vira lista de
+  cartões com os mesmos campos; o clique leva a `/lancamentos?mes=`.
+- A navegação por teclado do gráfico usa as setas para mudar o dia, Enter para
+  fixar e Esc para limpar. O resumo textual (`aria-label`) continua descrevendo
+  a série para leitores de tela.
+- A melhor data da compra aparece em um chip ao lado de “Qual data pesa menos?”
+  e aplica a data com um toque. O cálculo projeta a compra mês a mês com a mesma
+  `construirProjecao`, estende o horizonte até a última parcela e responde o mês
+  mais cedo em que a compra deixa de ficar abaixo da margem, considerando
+  salário, parcelas em andamento, faturas e orçamentos já previstos.
+- O resultado da simulação abre com uma frase-veredito, seguida de três cartões
+  Antes → Depois (saldo no fim, menor saldo e situação), do gráfico com a área
+  entre as curvas e de uma tabela com **diferença no mês** separada da
+  **diferença acumulada**. “Ver impacto por alavanca” chama a simulação uma vez
+  por alavanca e mostra compra, receita, reajuste e total.
+- As três alavancas do simulador são cartões recolhíveis com switch e resumo
+  quando fechados (“R$ 3.500,00 em 10x · Conta Salário”), com contador de
+  ativas. O topo fixa a base conservadora e explica que o simulador ignora
+  “Incluir estimativas”. No celular, “Simular (N)” e “Limpar” ficam numa barra
+  fixa acima da navegação.
+- O eixo Y usa domínio automático com folga de 8% (`dominioComFolga`), para a
+  margem não encostar na borda. O rótulo do eixo (`rotuloDoEixo`) cola o sinal
+  no número e preserva o vão antes de “mil”.
 
 ### Linguagem visual (azulejos)
 
