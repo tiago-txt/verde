@@ -271,12 +271,14 @@ export type MarcadorDoGrafico = {
 /**
  * Marcadores rotulados a partir da série já calculada:
  *  - menor saldo a partir de hoje;
- *  - maior entrada (ex.: 13º) depois de hoje;
  *  - primeira data abaixo da margem.
+ *
+ * Não marca entradas: rotular "Salário + Plantões" no meio da curva polui sem
+ * responder nada que o eixo já não diga.
  */
 export function marcadoresDoGrafico(
   pontos: { data: string; pior: number }[],
-  eventos: { data: string; tipo: string; valor: number; descricao: string }[],
+  _eventos: { data: string; tipo: string; valor: number; descricao: string }[],
   hoje: string,
   margem: number,
 ): MarcadorDoGrafico[] {
@@ -292,32 +294,6 @@ export function marcadoresDoGrafico(
     saldo: menor.pior,
     rotulo: "Menor saldo",
   });
-
-  const entradas = eventos.filter(
-    (event) => event.tipo === "entrada" && event.data >= hoje,
-  );
-  const maiorEntrada = entradas.reduce<
-    { data: string; valor: number; descricao: string } | null
-  >(
-    (maior, atual) => (!maior || atual.valor > maior.valor ? atual : maior),
-    null,
-  );
-  if (maiorEntrada) {
-    // A data do evento pode não ter ponto próprio na série (a série só carrega
-    // datas com evento ou fim de mês). Usa o saldo do último ponto até o dia.
-    const ponto =
-      futuros.find((point) => point.data === maiorEntrada.data) ??
-      futuros.filter((point) => point.data <= maiorEntrada.data).at(-1);
-    if (ponto) {
-      marcadores.push({
-        data: maiorEntrada.data,
-        saldo:
-          futuros.find((point) => point.data === maiorEntrada.data)?.pior ??
-          ponto.pior,
-        rotulo: maiorEntrada.descricao,
-      });
-    }
-  }
 
   const primeiraAbaixo = futuros.find((point) => point.pior < margem);
   if (primeiraAbaixo) {
@@ -335,6 +311,22 @@ export function marcadoresDoGrafico(
     vistos.add(marcador.data);
     return true;
   });
+}
+
+export type TotalDeFluxo = {
+  entradas: number;
+  saidas: number;
+  /** Entradas − saídas no período somado. */
+  liquido: number;
+};
+
+/** Soma entradas e saídas de um conjunto de resumos mensais. */
+export function totalDeFluxo(
+  meses: { entradas: number; saidas: number }[],
+): TotalDeFluxo {
+  const entradas = meses.reduce((total, mes) => total + mes.entradas, 0);
+  const saidas = meses.reduce((total, mes) => total + mes.saidas, 0);
+  return { entradas, saidas, liquido: entradas - saidas };
 }
 
 /**

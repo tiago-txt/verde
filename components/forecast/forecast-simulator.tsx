@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  AlertTriangle,
   Calculator,
   ArrowRight,
   Minus,
@@ -52,6 +53,7 @@ import {
   resumoDoAumento,
   resumoDoReajuste,
   rotuloDoEixo,
+  totalDeFluxo,
 } from "@/lib/finance/forecast-display";
 import { ForecastSkill } from "./forecast-skill";
 import { ForecastLegend } from "./forecast-legend";
@@ -150,10 +152,38 @@ function RecomendacaoDeData({
   dados: RecomendacaoDeCompra;
   onUsar: (data: string) => void;
 }) {
-  const melhor = dados.melhor;
-  if (!melhor) return null;
-  const tresPrimeiros = dados.candidatos.slice(0, 3);
-  const mesAtual = dados.candidatos.find((c) => c.mes === dados.mesAtual);
+  const { melhor, melhorAte, menosRuim, mesAtual } = dados;
+  const atual = dados.candidatos.find((c) => c.mes === mesAtual);
+  const sugestao = melhor ?? menosRuim;
+  if (!sugestao) return null;
+
+  const mesesSeguros = dados.candidatos.filter((c) => !c.criaNegativo).length;
+
+  // Nenhum mês serve: a resposta é "não compre assim", não "compre no menos
+  // ruim". Só o diagnóstico aparece.
+  if (!melhor) {
+    return (
+      <section
+        className="space-y-1.5 rounded-lg border border-warning/50 bg-warning/5 p-3"
+        aria-live="polite"
+      >
+        <p className="flex items-start gap-2 text-sm font-semibold">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          Nenhuma data segura para esta compra
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Em todos os meses do horizonte, a compra leva o saldo abaixo da margem.
+          O mês menos ruim ({formatMonth(sugestao.mes)}) ainda deixa o menor saldo
+          em {formatCurrency(sugestao.menorSaldo)}, em{" "}
+          {formatDate(sugestao.menorData)}.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Para caber no caixa: reduza o valor, aumente o prazo ou espere uma
+          entrada maior. Nenhum mês do horizonte escapou da margem.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -164,18 +194,21 @@ function RecomendacaoDeData({
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0">
           <p className="text-sm font-semibold">
-            {dados.melhorAte && dados.melhorAte.mes !== melhor.mes
-              ? `A partir de ${formatMonth(melhor.mes)}, até ${formatMonth(dados.melhorAte.mes)}`
-              : `Melhor data: ${formatMonth(melhor.mes)}`}
+            {melhorAte && melhorAte.mes !== melhor.mes
+              ? `Pode comprar de ${formatMonth(melhor.mes)} a ${formatMonth(melhorAte.mes)}`
+              : `Pode comprar em ${formatMonth(melhor.mes)}`}
           </p>
           <p className="text-xs text-muted-foreground">
             Menor saldo de {formatCurrency(melhor.menorSaldo)} em{" "}
             {formatDate(melhor.menorData)}, com as parcelas até{" "}
-            {formatDate(melhor.fimDaJanela)}
-            {melhor.criaNegativo
-              ? " — fica abaixo da margem."
-              : " — sem ficar negativo."}
+            {formatDate(melhor.fimDaJanela)} — sem ficar abaixo da margem.
           </p>
+          {atual && atual.mes !== melhor.mes && (
+            <p className="text-xs text-muted-foreground">
+              Comprando em {formatMonth(atual.mes)}, o menor saldo cairia para{" "}
+              {formatCurrency(atual.menorSaldo)}.
+            </p>
+          )}
         </div>
       </div>
 
@@ -189,20 +222,12 @@ function RecomendacaoDeData({
         Usar {formatDate(melhor.data)}
       </Button>
 
-      {mesAtual && mesAtual.mes !== melhor.mes && (
-        <p className="text-xs text-muted-foreground">
-          Comprando em {formatMonth(mesAtual.mes)}, o menor saldo seria{" "}
-          {formatCurrency(mesAtual.menorSaldo)}
-          {mesAtual.criaNegativo ? " (abaixo da margem)" : ""}.
-        </p>
-      )}
-
       <details className="text-xs">
         <summary className="cursor-pointer select-none py-2 text-muted-foreground">
-          Ver os primeiros meses
+          Ver os meses
         </summary>
-        <ol className="mt-1 space-y-1">
-          {tresPrimeiros.map((candidato) => (
+        <ul className="mt-1 space-y-1">
+          {dados.candidatos.map((candidato) => (
             <li
               key={candidato.mes}
               className="flex items-baseline justify-between gap-2"
@@ -218,13 +243,12 @@ function RecomendacaoDeData({
               </span>
             </li>
           ))}
-        </ol>
+        </ul>
+        <p className="mt-1 text-muted-foreground">
+          {mesesSeguros} de {dados.candidatos.length} meses mantêm o saldo acima
+          da margem.
+        </p>
       </details>
-
-      <p className="text-xs text-muted-foreground">
-        Considera salário, parcelas em andamento, faturas e orçamentos já
-        previstos.
-      </p>
     </section>
   );
 }
@@ -389,6 +413,8 @@ export function ForecastSimulator({
   );
   const mesCorrente = hoje.slice(0, 7);
   const diferencas = resultado ? diferencasMensais(resultado.meses) : [];
+  const totalAntes = totalDeFluxo(resultado?.meses.map((m) => m.antes) ?? []);
+  const totalDepois = totalDeFluxo(resultado?.meses.map((m) => m.depois) ?? []);
   // Pontos do gráfico com a faixa entre as duas linhas: a base é a menor e a
   // largura é a distância até a maior, para a área preencher só o vão.
   const serieDoResultado = resultado
@@ -1229,7 +1255,7 @@ export function ForecastSimulator({
         </div>
       )}
 
-      {recomendacao?.melhor && (
+      {(recomendacao?.melhor || recomendacao?.menosRuim) && (
         <RecomendacaoDeData dados={recomendacao} onUsar={setDataCompra} />
       )}
 
@@ -1269,6 +1295,69 @@ export function ForecastSimulator({
                 antes: {resultado.menorAntes.saldo < 0 ? "negativo" : "positivo"}
               </p>
             </div>
+          </div>
+
+          {/* Visão do período: quanto entra, quanto sai e o que sobra. */}
+          <div className="rounded-md border border-border bg-card p-2.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              No horizonte da simulação
+            </p>
+            <dl className="mt-1 grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <dt className="text-muted-foreground">Receitas</dt>
+                <dd className="tabular font-semibold text-success">
+                  {formatCurrency(totalDepois.entradas)}
+                </dd>
+                <dd
+                  className={cn(
+                    "tabular",
+                    totalDepois.entradas - totalAntes.entradas === 0
+                      ? "text-muted-foreground"
+                      : totalDepois.entradas - totalAntes.entradas > 0
+                        ? "text-success"
+                        : "text-error-text",
+                  )}
+                >
+                  {totalDepois.entradas - totalAntes.entradas === 0
+                    ? "sem mudança"
+                    : `${totalDepois.entradas - totalAntes.entradas > 0 ? "+" : ""}${formatCurrency(totalDepois.entradas - totalAntes.entradas)}`}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Despesas</dt>
+                <dd className="tabular font-semibold text-error-text">
+                  {formatCurrency(totalDepois.saidas)}
+                </dd>
+                <dd
+                  className={cn(
+                    "tabular",
+                    totalDepois.saidas - totalAntes.saidas === 0
+                      ? "text-muted-foreground"
+                      : totalDepois.saidas - totalAntes.saidas > 0
+                        ? "text-error-text"
+                        : "text-success",
+                  )}
+                >
+                  {totalDepois.saidas - totalAntes.saidas === 0
+                    ? "sem mudança"
+                    : `${totalDepois.saidas - totalAntes.saidas > 0 ? "+" : ""}${formatCurrency(totalDepois.saidas - totalAntes.saidas)}`}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Sobra no período</dt>
+                <dd
+                  className={cn(
+                    "tabular font-semibold",
+                    totalDepois.liquido < 0 ? "text-error-text" : "text-success",
+                  )}
+                >
+                  {formatCurrency(totalDepois.liquido)}
+                </dd>
+                <dd className="tabular text-muted-foreground">
+                  antes {formatCurrency(totalAntes.liquido)}
+                </dd>
+              </div>
+            </dl>
           </div>
 
           {resultado.novosPeriodos.length > 0 && (

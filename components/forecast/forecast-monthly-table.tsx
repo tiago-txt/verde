@@ -3,43 +3,11 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { formatCurrency, formatMonthShort } from "@/lib/format";
-import { fechamentoDoMes } from "@/lib/finance/forecast-display";
 import type { ForecastMonth } from "@/lib/finance/forecast";
 import { cn } from "@/lib/utils";
 
 /** Mês corrente: o resumo mistura o que já aconteceu com o que ainda vem. */
 const DICA_MINIMO = "No mês atual, inclui os dias anteriores a hoje.";
-
-function Detalhes({ month }: { month: ForecastMonth }) {
-  const fechamento = fechamentoDoMes(month);
-  return (
-    <div className="space-y-1 rounded-md bg-surface-low p-2 text-xs">
-      <div className="flex justify-between gap-2">
-        <span className="text-muted-foreground">Saldo inicial</span>
-        <span className="tabular">{formatCurrency(month.saldoInicial)}</span>
-      </div>
-      <div className="flex justify-between gap-2">
-        <span className="text-muted-foreground">Liberações de orçamento</span>
-        <span className="tabular text-success">
-          {formatCurrency(month.liberacoes)}
-        </span>
-      </div>
-      <div className="flex justify-between gap-2 border-t border-border/70 pt-1">
-        <span className="text-muted-foreground">
-          Inicial + entradas + liberações − saídas
-        </span>
-        <span className="tabular font-medium">
-          {formatCurrency(fechamento.calculado)}
-        </span>
-      </div>
-      <p className="text-muted-foreground">
-        {fechamento.fecha
-          ? "Confere com o saldo final."
-          : `Diferença de ${formatCurrency(fechamento.diferenca)} para o final.`}
-      </p>
-    </div>
-  );
-}
 
 export function ForecastMonthlyTable({ months }: { months: ForecastMonth[] }) {
   return (
@@ -58,9 +26,6 @@ export function ForecastMonthlyTable({ months }: { months: ForecastMonth[] }) {
                 aria-label={`Mínimo — ${DICA_MINIMO}`}
               >
                 Mínimo
-              </th>
-              <th className="px-3 py-2 text-right font-medium">
-                <span className="sr-only">Detalhes</span>
               </th>
             </tr>
           </thead>
@@ -102,23 +67,6 @@ export function ForecastMonthlyTable({ months }: { months: ForecastMonth[] }) {
                   )}
                 >
                   {formatCurrency(month.minimo)}
-                </td>
-                <td className="px-3 py-2 text-right">
-                  <details className="group">
-                    <summary
-                      className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md px-1.5 text-muted-foreground underline-offset-4 hover:bg-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
-                      aria-label={`Ver detalhes de ${formatMonthShort(month.mes)}`}
-                    >
-                      Ver detalhes
-                      <ChevronDown
-                        className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-                        aria-hidden
-                      />
-                    </summary>
-                    <div className="mt-1 w-56 text-left">
-                      <Detalhes month={month} />
-                    </div>
-                  </details>
                 </td>
               </tr>
             ))}
@@ -178,7 +126,6 @@ export function ForecastMonthlyTable({ months }: { months: ForecastMonth[] }) {
                     {formatCurrency(month.minimo)}
                   </span>
                 </div>
-                <Detalhes month={month} />
                 <Link
                   href={`/lancamentos?mes=${month.mes}`}
                   className="mt-1 inline-flex min-h-12 items-center underline-offset-4 hover:underline"

@@ -34,18 +34,25 @@ export type CandidatoDeCompra = {
   menorData: string;
   /** Se a compra leva o saldo abaixo da margem em algum momento. */
   criaNegativo: boolean;
+  /** Diferença no saldo final do horizonte em relação a não comprar. */
+  impactoNoFim: number;
 };
 
 export type RecomendacaoDeCompra = {
-  /** Todos os candidatos, do melhor para o pior. */
+  /** Todos os candidatos, em ordem cronológica. */
   candidatos: CandidatoDeCompra[];
-  /** O melhor mês para comprar. */
+  /** O melhor mês que NÃO aperta o caixa. `null` quando nenhum serve. */
   melhor: CandidatoDeCompra | null;
   /**
-   * Último mês que ainda não é problema (o "a partir de X até Y").
-   * Igual a `melhor` quando só um mês serve.
+   * Último mês consecutivo que também não aperta (o "a partir de X até Y").
+   * `null` quando não há mês seguro.
    */
   melhorAte: CandidatoDeCompra | null;
+  /**
+   * Mês menos ruim, quando nenhum serve. Existe só para explicar o tamanho do
+   * problema, nunca para recomendar a compra.
+   */
+  menosRuim: CandidatoDeCompra | null;
   /** Mês de hoje, para comparar com a sugestão. */
   mesAtual: string;
   /** Menor saldo sem a compra, para dar contexto. */
@@ -68,6 +75,7 @@ export function recomendarDataDaCompra(
 ): RecomendacaoDeCompra {
   const { base, margem, meses, criarEventos, diaDoMes } = params;
   const menorSemCompra = menorSaldoDaSerie(base).saldo;
+  const saldoFinalSemCompra = base.pontos.at(-1)?.saldo ?? base.saldoInicial;
 
   const candidatos: CandidatoDeCompra[] = [];
   for (const mes of meses) {
@@ -79,12 +87,16 @@ export function recomendarDataDaCompra(
       (ultima, event) => (event.data > ultima ? event.data : ultima),
       dia,
     );
+    // Estende até a última parcela: uma compra de 24x num horizonte de 12
+    // meses não pode parecer barata por ter as parcelas fora do gráfico.
+    const fim = ultimaParcela > base.fim ? ultimaParcela : base.fim;
     const depois = construirProjecao({
       ...base.entrada,
-      fim: ultimaParcela > base.fim ? ultimaParcela : base.fim,
+      fim,
       eventos: [...base.entrada.eventos, ...eventosDaCompra],
     });
     const menor = menorSaldoDaSerie(depois);
+    const saldoFinal = depois.pontos.at(-1)?.saldo ?? depois.saldoInicial;
 
     candidatos.push({
       data: dia,
@@ -93,24 +105,22 @@ export function recomendarDataDaCompra(
       menorSaldo: menor.saldo,
       menorData: menor.data,
       criaNegativo: menor.saldo < margem,
+      impactoNoFim: saldoFinal - saldoFinalSemCompra,
     });
   }
 
-  // Ordena por data primeiro: o "a partir de" depende da ordem cronológica.
+  // Ordem cronológica: o "a partir de" depende dela.
   const cronologico = [...candidatos].sort((a, b) =>
     a.data.localeCompare(b.data),
   );
-  const semProblema = cronologico.filter((c) => !c.criaNegativo);
+  const seguros = cronologico.filter((c) => !c.criaNegativo);
 
-  // Melhor = mês mais cedo sem problema. Sem nenhum, o de maior menor saldo.
-  const melhor =
-    semProblema[0] ??
-    [...cronologico].sort((a, b) => b.menorSaldo - a.menorSaldo)[0] ??
-    null;
+  // Melhor = mês MAIS CEDO que não aperta. Se nenhum serve, não há sugestão.
+  const melhor = seguros[0] ?? null;
 
-  // Platô: do melhor até o último mês consecutivo que também não é problema.
+  // Platô: do melhor até o último mês consecutivo que também é seguro.
   let melhorAte = melhor;
-  if (melhor && semProblema.length > 0) {
+  if (melhor) {
     const indiceMelhor = cronologico.indexOf(melhor);
     for (let indice = indiceMelhor; indice < cronologico.length; indice += 1) {
       const candidato = cronologico[indice]!;
@@ -119,10 +129,17 @@ export function recomendarDataDaCompra(
     }
   }
 
+  const menosRuim =
+    seguros.length > 0
+      ? null
+      : ([...cronologico].sort((a, b) => b.menorSaldo - a.menorSaldo)[0] ??
+        null);
+
   return {
     candidatos: cronologico,
     melhor,
     melhorAte,
+    menosRuim,
     mesAtual: base.entrada.hoje.slice(0, 7),
     menorSaldoSemCompra: menorSemCompra,
   };

@@ -18,6 +18,7 @@ import {
   resumoDoTopo,
   rotuloDoEixo,
   rotuloDoHorizonte,
+  totalDeFluxo,
 } from "./forecast-display";
 import { type ForecastProjection } from "./forecast";
 
@@ -221,7 +222,7 @@ describe("marcadoresDoGrafico", () => {
     { data: "2027-02-10", pior: 400_000 },
   ];
 
-  it("marca menor saldo, maior entrada e primeira data abaixo da margem", () => {
+  it("marca o menor saldo e a primeira data abaixo da margem", () => {
     const marcadores = marcadoresDoGrafico(
       serie,
       [
@@ -231,42 +232,39 @@ describe("marcadoresDoGrafico", () => {
       "2026-11-01",
       0,
     );
-    // 05/01 é o menor saldo E a primeira data abaixo da margem: fica um só
-    // rótulo. O 13º, em 20/01, entra na sequência.
-    expect(marcadores.map((m) => m.rotulo)).toEqual([
-      "Menor saldo",
-      "13º",
-    ]);
+    // 05/01 é o menor saldo E a primeira data abaixo da margem: fica um só.
+    expect(marcadores.map((m) => m.rotulo)).toEqual(["Menor saldo"]);
     expect(marcadores[0]?.data).toBe("2027-01-05");
   });
 
-  it("marca o 13º quando ele é a maior entrada", () => {
+  it("não marca entradas: o gráfico não rotula salário", () => {
     const marcadores = marcadoresDoGrafico(
       serie,
-      [
-        { data: "2027-01-20", tipo: "entrada", valor: 900_000, descricao: "13º" },
-      ],
+      [{ data: "2027-01-20", tipo: "entrada", valor: 900_000, descricao: "13º" }],
       "2026-11-01",
       0,
     );
-    const entrada = marcadores.find((m) => m.rotulo === "13º");
-    expect(entrada?.data).toBe("2027-01-20");
+    expect(marcadores.some((m) => m.rotulo.includes("13º"))).toBe(false);
   });
 
   it("não repete rótulo na mesma data", () => {
-    const marcadores = marcadoresDoGrafico(
-      serie,
-      [{ data: "2027-01-05", tipo: "entrada", valor: 900_000, descricao: "13º" }],
-      "2026-11-01",
-      0,
-    );
+    const marcadores = marcadoresDoGrafico(serie, [], "2026-11-01", 0);
     expect(new Set(marcadores.map((m) => m.data)).size).toBe(marcadores.length);
   });
 
   it("sem pontos futuros, não há marcador", () => {
+    expect(marcadoresDoGrafico(serie, [], "2028-01-01", 0)).toEqual([]);
+  });
+});
+
+describe("totalDeFluxo", () => {
+  it("soma entradas, saídas e o líquido do período", () => {
     expect(
-      marcadoresDoGrafico(serie, [], "2028-01-01", 0),
-    ).toEqual([]);
+      totalDeFluxo([
+        { entradas: 300_000, saidas: 250_000 },
+        { entradas: 100_000, saidas: 200_000 },
+      ]),
+    ).toEqual({ entradas: 400_000, saidas: 450_000, liquido: -50_000 });
   });
 });
 

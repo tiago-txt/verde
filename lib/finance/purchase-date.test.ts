@@ -84,8 +84,10 @@ describe("recomendarDataDaCompra", () => {
       ],
     });
 
-    expect(recomendacao.melhor?.criaNegativo).toBe(true);
-    expect(recomendacao.melhor?.menorSaldo).toBe(80_000);
+    // Fura a margem, então não há recomendação — só o diagnóstico do mínimo.
+    expect(recomendacao.melhor).toBeNull();
+    expect(recomendacao.candidatos[0]?.menorSaldo).toBe(80_000);
+    expect(recomendacao.candidatos[0]?.criaNegativo).toBe(true);
   });
 
   it("estende o horizonte até a última parcela", () => {
@@ -108,12 +110,14 @@ describe("recomendarDataDaCompra", () => {
         }),
     });
 
-    expect(recomendacao.melhor!.fimDaJanela > "2028-10").toBe(true);
-    // 24 parcelas de 10 mil = 240 mil de queda no menor saldo.
-    expect(recomendacao.melhor?.criaNegativo).toBe(true);
+    // A janela de 24 meses termina depois do horizonte da página.
+    expect(recomendacao.candidatos[0]!.fimDaJanela > "2028-10").toBe(true);
+    // 24 parcelas de 10 mil estouram o saldo de 100 mil: não há recomendação.
+    expect(recomendacao.melhor).toBeNull();
+    expect(recomendacao.candidatos[0]?.criaNegativo).toBe(true);
   });
 
-  it("quando nenhum mês escapa, escolhe o de maior menor saldo", () => {
+  it("quando nenhum mês escapa, não recomenda comprar", () => {
     const recomendacao = recomendarDataDaCompra({
       base: base([]),
       margem: 0,
@@ -124,8 +128,24 @@ describe("recomendarDataDaCompra", () => {
       ],
     });
 
-    expect(recomendacao.melhor?.criaNegativo).toBe(true);
-    expect(recomendacao.melhor?.mes).toBe("2026-11");
+    // Sem mês seguro, a resposta é "não dá": nada de sugerir o menos ruim.
+    expect(recomendacao.melhor).toBeNull();
+    expect(recomendacao.melhorAte).toBeNull();
+    // O menos ruim existe só para explicar o tamanho do problema.
+    expect(recomendacao.menosRuim?.criaNegativo).toBe(true);
+  });
+
+  it("calcula o impacto de cada candidato no saldo final", () => {
+    const recomendacao = recomendarDataDaCompra({
+      base: base([]),
+      margem: 0,
+      meses: ["2026-11"],
+      diaDoMes: 10,
+      criarEventos: (dia) => [
+        evento({ data: dia, tipo: "saida", valor: 30_000, descricao: "Compra" }),
+      ],
+    });
+    expect(recomendacao.candidatos[0]?.impactoNoFim).toBe(-30_000);
   });
 
   it("devolve candidatos em ordem cronológica", () => {
