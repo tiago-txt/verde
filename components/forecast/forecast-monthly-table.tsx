@@ -5,13 +5,21 @@ import { ChevronDown } from "lucide-react";
 import { formatCurrency, formatMonthShort } from "@/lib/format";
 import type { ForecastMonth } from "@/lib/finance/forecast";
 import { cn } from "@/lib/utils";
+import { ForecastCollapsible } from "./forecast-collapsible";
 
 /** Mês corrente: o resumo mistura o que já aconteceu com o que ainda vem. */
 const DICA_MINIMO = "No mês atual, inclui os dias anteriores a hoje.";
 
 export function ForecastMonthlyTable({ months }: { months: ForecastMonth[] }) {
+  const negativos = months.filter((month) => month.negativo).length;
+  const resumo =
+    negativos > 0
+      ? `${months.length} meses · ${negativos} ${negativos === 1 ? "negativo" : "negativos"}`
+      : `${months.length} meses`;
+
   return (
-    <div className="space-y-2">
+    <ForecastCollapsible titulo="Resumo mensal" resumo={resumo}>
+      <div className="space-y-2">
       <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
         <table className="w-full text-xs">
           <thead className="bg-muted/50 text-muted-foreground">
@@ -137,6 +145,7 @@ export function ForecastMonthlyTable({ months }: { months: ForecastMonth[] }) {
           </li>
         ))}
       </ul>
-    </div>
+      </div>
+    </ForecastCollapsible>
   );
 }

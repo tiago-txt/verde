@@ -14,7 +14,6 @@ const ForecastChart = dynamic(
 );
 import { AnnualIncomeSuggestion } from "./forecast-alerts";
 import { ForecastMonthlyTable } from "./forecast-monthly-table";
-import { ForecastSituationToast } from "./forecast-situation-toast";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ForecastAlert, ForecastData } from "@/lib/db/queries/forecast";
@@ -23,12 +22,6 @@ export function ForecastView({ data }: { data: ForecastData }) {
   const [focus] = useState<ForecastAlert | null>(data.alertas[0] ?? null);
   const [view, setView] = useState<"total" | "conta">("total");
   const [accountId, setAccountId] = useState(data.contas[0]?.id ?? "");
-  const certoNegativo = data.projectionCerto.pontos.some(
-    (point) => point.saldo < data.prefs.margem,
-  );
-  const comNegativo = data.projection.pontos.some(
-    (point) => point.saldo < data.prefs.margem,
-  );
   const escopoRestrito =
     data.prefs.contas.length <
     data.contasDisponiveis.filter((conta) => !conta.arquivada).length;
@@ -41,7 +34,6 @@ export function ForecastView({ data }: { data: ForecastData }) {
 
   return (
     <div className="space-y-4">
-      <ForecastSituationToast data={data} />
       <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
         {escopoRestrito && (
           <p className="mb-3 rounded-md border border-warning/40 bg-warning/5 px-2 py-1.5 text-xs text-muted-foreground">
@@ -96,12 +88,6 @@ export function ForecastView({ data }: { data: ForecastData }) {
           accountId={view === "conta" ? accountId : null}
           meses={data.meses}
         />
-        {data.prefs.incluirEstimativas && certoNegativo !== comNegativo && (
-          <p className="mt-2 rounded-md border border-warning/40 bg-warning/5 px-2 py-1.5 text-xs text-muted-foreground">
-            Com estimativas: {comNegativo ? "negativo" : "positivo"}; só com o
-            certo: {certoNegativo ? "negativo" : "positivo"}.
-          </p>
-        )}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -112,7 +98,6 @@ export function ForecastView({ data }: { data: ForecastData }) {
         )}
 
         <section className="space-y-2 lg:col-span-2">
-          <h2 className="text-sm font-semibold">Resumo mensal</h2>
           <ForecastMonthlyTable months={data.meses} />
         </section>
       </div>

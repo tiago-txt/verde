@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -49,7 +49,7 @@ type ForecastChartProps = {
   incluirEstimativas: boolean;
   focus?: { inicio: string; fim: string } | null;
   accountId?: string | null;
-  /** Resumo mensal jÃ¡ calculado, para o painel do dia. */
+  /** Resumo mensal já calculado, para o painel do dia. */
   meses: ForecastMonth[];
 };
 
@@ -81,33 +81,38 @@ function TooltipContent({
   );
 }
 
-/** Ãcone â“˜ com a dica, no lugar do texto corrido. */
-function Dica({ texto, rotulo }: { texto: string; rotulo: string }) {
+/** Botão de ajuda com as dicas do gráfico, uma por linha. */
+function Dica({ dicas }: { dicas: { rotulo: string; texto: string }[] }) {
   const [aberta, setAberta] = useState(false);
   return (
     <span className="relative inline-flex">
       <button
         type="button"
         onClick={() => setAberta((atual) => !atual)}
-        aria-label={rotulo}
         aria-expanded={aberta}
-        className="grid h-12 w-11 place-items-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-7 sm:w-7"
+        className="inline-flex min-h-12 items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7"
       >
-        <Info className="h-4 w-4" aria-hidden />
+        <Info className="h-4 w-4 shrink-0" aria-hidden />
+        Dicas do gráfico
       </button>
       {aberta && (
         <span
           role="tooltip"
-          className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-lg"
+          className="absolute bottom-full left-0 z-20 mb-1 w-72 space-y-2 rounded-md border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-lg"
         >
-          {texto}
+          {dicas.map((dica) => (
+            <span key={dica.rotulo} className="block">
+              <span className="block font-medium">{dica.rotulo}</span>
+              <span className="block text-muted-foreground">{dica.texto}</span>
+            </span>
+          ))}
         </span>
       )}
     </span>
   );
 }
 
-/** Segmentado pequeno, para zoom e cenÃ¡rio. */
+/** Segmentado pequeno, para zoom e cenário. */
 function Segmentado<T extends string>({
   valor,
   opcoes,
@@ -205,7 +210,7 @@ export function ForecastChart({
     .join("; ");
 
   const diaSelecionado = dia ? data.find((point) => point.data === dia) : undefined;
-  // Ao escolher um dia, o painel mostra o MÃŠS inteiro e destaca o dia.
+  // Ao escolher um dia, o painel mostra o MÊS inteiro e destaca o dia.
   const mesDoDia = dia
     ? meses.find((item) => item.mes === dia.slice(0, 7)) ?? null
     : null;
@@ -257,7 +262,7 @@ export function ForecastChart({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <Segmentado
           valor={zoom}
-          rotulo="Zoom do grÃ¡fico"
+          rotulo="Zoom do gráfico"
           opcoes={[
             { valor: "90" as Zoom, rotulo: "90 dias" },
             { valor: "180" as Zoom, rotulo: "6 meses" },
@@ -267,21 +272,13 @@ export function ForecastChart({
         />
       </div>
 
-      {/* CartÃ£o fixo acima do grÃ¡fico: mostra o dia sob o cursor/teclado. */}
-      <div className="mb-1 flex min-h-8 items-center justify-between gap-2 text-xs">
-        <p className="tabular" aria-hidden>
-          {dia && diaSelecionado ? (
-            <>
-              <span className="font-medium">{formatDate(dia)}</span> Â·{" "}
-              {formatCurrency(diaSelecionado.pior)}
-            </>
-          ) : (
-            <span className="text-muted-foreground">
-              Passe o dedo ou use as setas para ver um dia.
-            </span>
-          )}
-        </p>
-        {dia && (
+      {/* Cartão fixo acima do gráfico: mostra o dia sob o cursor/teclado. */}
+      {dia && diaSelecionado && (
+        <div className="mb-1 flex min-h-8 items-center justify-between gap-2 text-xs">
+          <p className="tabular">
+            <span className="font-medium">{formatDate(dia)}</span> ·{" "}
+            {formatCurrency(diaSelecionado.pior)}
+          </p>
           <button
             type="button"
             onClick={() => setDia(null)}
@@ -289,8 +286,8 @@ export function ForecastChart({
           >
             Limpar
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <p className="sr-only" aria-live="polite">
         {aviso}
       </p>
@@ -299,12 +296,12 @@ export function ForecastChart({
         ref={areaRef}
         className="h-72 w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-80"
         role="img"
-        aria-label={`PrevisÃ£o de saldo. ${summary}`}
+        aria-label={`Previsão de saldo. ${summary}`}
         tabIndex={0}
         onKeyDown={aoTeclar}
         aria-describedby="forecast-grafico-teclado"
         onTouchMove={(event) => {
-          // Toque/arraste: escolhe o ponto mais prÃ³ximo pela posiÃ§Ã£o horizontal.
+          // Toque/arraste: escolhe o ponto mais próximo pela posição horizontal.
           const alvo = event.currentTarget.querySelector(".recharts-surface");
           if (!alvo || data.length === 0) return;
           const caixa = alvo.getBoundingClientRect();
@@ -361,7 +358,7 @@ export function ForecastChart({
                 fillOpacity={0.12}
               />
             )}
-            {/* Margem sempre visÃ­vel, com rÃ³tulo prÃ³prio. */}
+            {/* Margem sempre visível, com rótulo próprio. */}
             <ReferenceLine
               y={projection.margem}
               stroke="hsl(var(--destructive))"
@@ -436,43 +433,47 @@ export function ForecastChart({
         itens={[
           { tipo: "linha", rotulo: "Saldo previsto" },
           { tipo: "area", rotulo: "Valor estimado" },
-          { tipo: "margem", rotulo: "Margem de seguranÃ§a" },
+          { tipo: "margem", rotulo: "Margem de segurança" },
           { tipo: "abaixo", rotulo: "Abaixo da margem" },
         ]}
       />
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Dica
-          rotulo="Como escolher um dia no grÃ¡fico"
-          texto="Toque, arraste ou use as setas do teclado no grÃ¡fico para escolher um dia e ver as movimentaÃ§Ãµes."
+          dicas={[
+            {
+              rotulo: "Como escolher um dia",
+              texto:
+                "Toque, arraste ou use as setas do teclado no gráfico para escolher um dia e ver as movimentações.",
+            },
+            {
+              rotulo: "Área vermelha",
+              texto:
+                "É o trecho em que o saldo fica abaixo da margem de segurança.",
+            },
+          ]}
         />
-        <Dica
-          rotulo="O que Ã© a Ã¡rea vermelha"
-          texto="A Ã¡rea vermelha Ã© o trecho em que o saldo fica abaixo da margem de seguranÃ§a."
-        />
-        <span className="text-xs text-muted-foreground">Dicas do grÃ¡fico</span>
       </div>
 
-      {/* Painel do mÃªs do dia escolhido: o mÃªs inteiro, com o dia destacado. */}
-      <div
-        id="movimentacoes-do-dia"
-        className="mt-2 rounded-lg border border-border bg-card p-2.5 text-xs"
-      >
-        {dia && diaSelecionado && mesDoDia ? (
-          <>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-medium">
-                {formatMonth(mesDoDia.mes)}
-                <span className="ml-1.5 font-normal text-muted-foreground">
-                  Â· dia {formatDate(dia)}
-                </span>
-              </p>
-              <p className="tabular text-muted-foreground">
-                saldo final do mÃªs: {formatCurrency(mesDoDia.saldoFinal)}
-              </p>
-            </div>
+      {/* Painel do mês do dia escolhido: o mês inteiro, com o dia destacado. */}
+      {dia && diaSelecionado && mesDoDia && (
+        <div
+          id="movimentacoes-do-dia"
+          className="mt-2 rounded-lg border border-border bg-card p-2.5 text-xs"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="font-medium">
+              {formatMonth(mesDoDia.mes)}
+              <span className="ml-1.5 font-normal text-muted-foreground">
+                · dia {formatDate(dia)}
+              </span>
+            </p>
+            <p className="tabular text-muted-foreground">
+              saldo final do mês: {formatCurrency(mesDoDia.saldoFinal)}
+            </p>
+          </div>
 
-            {eventosDoMes.length > 0 ? (
-              <ul className="mt-1 divide-y divide-border/60">
+          {eventosDoMes.length > 0 ? (
+            <ul className="mt-1 divide-y divide-border/60">
                 {eventosDoMes.map((event) => {
                   const ehODia = event.data === dia;
                   const entrada = event.tipo === "entrada";
@@ -536,17 +537,11 @@ export function ForecastChart({
               </ul>
             ) : (
               <p className="mt-1 text-muted-foreground">
-                Nenhuma movimentaÃ§Ã£o neste mÃªs.
+                Nenhuma movimentação neste mês.
               </p>
             )}
-          </>
-        ) : (
-          <p className="text-muted-foreground">
-            Toque, arraste ou use as setas no grÃ¡fico para ver as movimentaÃ§Ãµes
-            do mÃªs.
-          </p>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }

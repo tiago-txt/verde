@@ -58,6 +58,7 @@ import {
 } from "@/lib/finance/forecast-display";
 import { ForecastSkill } from "./forecast-skill";
 import { ForecastLegend } from "./forecast-legend";
+import { ForecastCollapsible } from "./forecast-collapsible";
 import {
   opcoesDoSimulador,
   type ForecastComparisonPoint,
@@ -778,10 +779,6 @@ export function ForecastSimulator({
           </span>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        O simulador sempre parte do cenário conservador, mesmo com “Incluir
-        estimativas” desligado na previsão.
-      </p>
 
       <ForecastSkill
         titulo="Compra parcelada"
@@ -940,9 +937,6 @@ export function ForecastSimulator({
                 </option>
               ))}
             </NativeSelect>
-            <p className="text-xs text-muted-foreground">
-              Com categoria, o simulador também calcula o efeito no orçamento.
-            </p>
           </div>
         </div>
 
@@ -1569,14 +1563,10 @@ export function ForecastSimulator({
             ]}
           />
 
-          <div className="space-y-2">
-            <div className="flex items-end justify-between gap-2">
-              <h4 className="text-xs font-semibold">Mês a mês</h4>
-              <span className="text-xs text-muted-foreground">
-                Diferença no mês × acumulada
-              </span>
-            </div>
-
+          <ForecastCollapsible
+            titulo="Mês a mês"
+            resumo="Diferença no mês × acumulada"
+          >
             <div className="hidden overflow-x-auto rounded-lg border border-border sm:block">
               <table className="w-full text-xs">
                 <thead className="bg-muted/50 text-muted-foreground">
@@ -1715,7 +1705,7 @@ export function ForecastSimulator({
                 );
               })}
             </ul>
-          </div>
+          </ForecastCollapsible>
 
           <div className="space-y-2">
             <Button
