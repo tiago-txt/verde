@@ -12,20 +12,15 @@ const ForecastChart = dynamic(
     ),
   },
 );
-import {
-  AnnualIncomeSuggestion,
-  ForecastAlerts,
-  ForecastEmptyState,
-} from "./forecast-alerts";
+import { AnnualIncomeSuggestion } from "./forecast-alerts";
 import { ForecastMonthlyTable } from "./forecast-monthly-table";
+import { ForecastSituationToast } from "./forecast-situation-toast";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ForecastAlert, ForecastData } from "@/lib/db/queries/forecast";
 
 export function ForecastView({ data }: { data: ForecastData }) {
-  const [focus, setFocus] = useState<ForecastAlert | null>(
-    data.alertas[0] ?? null,
-  );
+  const [focus] = useState<ForecastAlert | null>(data.alertas[0] ?? null);
   const [view, setView] = useState<"total" | "conta">("total");
   const [accountId, setAccountId] = useState(data.contas[0]?.id ?? "");
   const certoNegativo = data.projectionCerto.pontos.some(
@@ -44,14 +39,9 @@ export function ForecastView({ data }: { data: ForecastData }) {
     }
   }, [accountId, data.contas]);
 
-  useEffect(() => {
-    if (focus && !data.alertas.some((alert) => alert.inicio === focus.inicio)) {
-      setFocus(data.alertas[0] ?? null);
-    }
-  }, [data.alertas, focus]);
-
   return (
     <div className="space-y-4">
+      <ForecastSituationToast data={data} />
       <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
         {escopoRestrito && (
           <p className="mb-3 rounded-md border border-warning/40 bg-warning/5 px-2 py-1.5 text-xs text-muted-foreground">
@@ -115,23 +105,13 @@ export function ForecastView({ data }: { data: ForecastData }) {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Alertas</h2>
-          {data.alertas.length > 0 ? (
-            <ForecastAlerts alertas={data.alertas} onSelect={setFocus} />
-          ) : (
-            <ForecastEmptyState
-              meses={data.prefs.horizonte}
-              menorSaldo={data.menorSaldo.saldo}
-              menorData={data.menorSaldo.data}
-            />
-          )}
-          {data.alertas.length > 0 && !data.temReceitaAnual && (
+        {!data.temReceitaAnual && data.alertas.length > 0 && (
+          <section className="space-y-2 lg:col-span-2">
             <AnnualIncomeSuggestion />
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className="space-y-2">
+        <section className="space-y-2 lg:col-span-2">
           <h2 className="text-sm font-semibold">Resumo mensal</h2>
           <ForecastMonthlyTable months={data.meses} />
         </section>

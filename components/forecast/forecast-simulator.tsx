@@ -819,6 +819,25 @@ export function ForecastSimulator({
                 </button>
               )}
             </div>
+
+            {erroRecomendacao && (
+              <div className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
+                <p className="text-error-text">{erroRecomendacao}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-1 h-12 sm:h-8"
+                  onClick={recomendarData}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            )}
+
+            {(recomendacao?.melhor || recomendacao?.menosRuim) && (
+              <RecomendacaoDeData dados={recomendacao!} onUsar={setDataCompra} />
+            )}
           </div>
           <div className="space-y-1">
             <Label htmlFor="sim-compra-destino" className="text-xs">
@@ -1239,25 +1258,6 @@ export function ForecastSimulator({
         </Button>
       </div>
       <div aria-hidden className="h-16 sm:hidden" />
-
-      {erroRecomendacao && (
-        <div className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
-          <p className="text-error-text">{erroRecomendacao}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-1 h-12 sm:h-8"
-            onClick={recomendarData}
-          >
-            Tentar novamente
-          </Button>
-        </div>
-      )}
-
-      {(recomendacao?.melhor || recomendacao?.menosRuim) && (
-        <RecomendacaoDeData dados={recomendacao} onUsar={setDataCompra} />
-      )}
 
       {resultado && (
         <div className="space-y-3 rounded-lg border border-border bg-surface-low p-3">

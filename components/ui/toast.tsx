@@ -90,7 +90,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4"
+        className={cn(
+          "pointer-events-none fixed inset-x-3 z-[70] flex flex-col items-end gap-2",
+          // A barra inferior existe até `lg`. Antes disso o toast precisa ficar
+          // acima dela (56px + área segura) e nunca sobre os botões.
+          "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
+          "lg:inset-x-auto lg:bottom-4 lg:right-4",
+        )}
       >
         {items.map((item) => {
           const Icon = ICONS[item.tone];

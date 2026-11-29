@@ -1,11 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
   CartesianGrid,
   ComposedChart,
-  Line,
   ReferenceArea,
   ReferenceDot,
   ReferenceLine,
@@ -14,7 +13,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Info } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Info,
+} from "lucide-react";
 import {
   formatCurrency,
   formatDate,
@@ -38,8 +42,6 @@ import {
 } from "@/lib/finance/forecast";
 
 type Zoom = "90" | "180" | "tudo";
-/** Modo de destaque do eixo: tudo, ou só o trecho que aperta o caixa. */
-type Destaque = "tudo" | "risco";
 
 type ForecastChartProps = {
   projection: ForecastProjection;
@@ -47,7 +49,7 @@ type ForecastChartProps = {
   incluirEstimativas: boolean;
   focus?: { inicio: string; fim: string } | null;
   accountId?: string | null;
-  /** Resumo mensal já calculado, para o painel do dia. */
+  /** Resumo mensal jÃ¡ calculado, para o painel do dia. */
   meses: ForecastMonth[];
 };
 
@@ -65,32 +67,21 @@ function TooltipContent({
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
-  const temFaixa = row.faixa > 0;
 
   return (
     <div className="w-52 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
       <p className="font-medium">{formatDate(String(label ?? row.data))}</p>
-      <div className="mt-1 space-y-0.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-muted-foreground">
-            {temFaixa ? "Pior caso" : "Saldo"}
-          </span>
-          <span className="tabular text-sm font-semibold">
-            {formatCurrency(row.pior)}
-          </span>
-        </div>
-        {temFaixa && (
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground">Melhor caso</span>
-            <span className="tabular">{formatCurrency(row.melhor)}</span>
-          </div>
-        )}
+      <div className="mt-1 flex items-baseline justify-between gap-2">
+        <span className="text-muted-foreground">Saldo</span>
+        <span className="tabular text-sm font-semibold">
+          {formatCurrency(row.pior)}
+        </span>
       </div>
     </div>
   );
 }
 
-/** Ícone ⓘ com a dica, no lugar do texto corrido. */
+/** Ãcone â“˜ com a dica, no lugar do texto corrido. */
 function Dica({ texto, rotulo }: { texto: string; rotulo: string }) {
   const [aberta, setAberta] = useState(false);
   return (
@@ -116,7 +107,7 @@ function Dica({ texto, rotulo }: { texto: string; rotulo: string }) {
   );
 }
 
-/** Segmentado pequeno, para zoom e cenário. */
+/** Segmentado pequeno, para zoom e cenÃ¡rio. */
 function Segmentado<T extends string>({
   valor,
   opcoes,
@@ -164,7 +155,6 @@ export function ForecastChart({
 }: ForecastChartProps) {
   const [dia, setDia] = useState<string | null>(null);
   const [zoom, setZoom] = useState<Zoom>("tudo");
-  const [destaque, setDestaque] = useState<Destaque>("tudo");
   const [aviso, setAviso] = useState("");
   const areaRef = useRef<HTMLDivElement | null>(null);
   const hoje = projection.entrada.hoje;
@@ -179,37 +169,14 @@ export function ForecastChart({
     return janelaDeZoom(serieCompleta, hoje, dias);
   }, [serieCompleta, zoom, hoje]);
 
-  // O gráfico principal mostra sempre o cenário conservador. O destaque é da
-  // ESCALA: "risco" enquadra só o trecho que cruza a margem.
-  const trechoDeRisco = useMemo(() => {
-    const abaixo = data.filter((point) => point.pior < projection.margem);
-    if (abaixo.length === 0) return null;
-    const inicio = abaixo[0]!.data;
-    const fim = abaixo.at(-1)!.data;
-    return { inicio, fim };
-  }, [data, projection.margem]);
-
   const saldos = data.map((point) => point.pior);
   const referenciaSaldos = saldos.length > 0 ? saldos : [0];
-  // No destaque de risco o eixo enquadra só o trecho que cruza a margem; nos
-  // demais, a série inteira do recorte.
-  const saldosDoDestaque =
-    destaque === "risco" && trechoDeRisco
-      ? data
-          .filter(
-            (point) =>
-              point.data >= trechoDeRisco.inicio &&
-              point.data <= trechoDeRisco.fim,
-          )
-          .map((point) => point.pior)
-      : referenciaSaldos;
   const [dominioMin, dominioMax] = dominioComFolga(
-    Math.min(...(saldosDoDestaque.length > 0 ? saldosDoDestaque : referenciaSaldos), projection.margem),
-    Math.max(...(saldosDoDestaque.length > 0 ? saldosDoDestaque : referenciaSaldos), projection.margem),
+    Math.min(...referenciaSaldos, projection.margem),
+    Math.max(...referenciaSaldos, projection.margem),
     projection.margem,
   );
 
-  const temFaixa = data.some((point) => point.faixa > 0);
 
   const ticksX = monthTicks(
     data[0]?.data ?? hoje,
@@ -233,15 +200,12 @@ export function ForecastChart({
   const summary = data
     .filter((_, index) => index % Math.max(1, Math.ceil(data.length / 8)) === 0)
     .map((point) => {
-      if (point.faixa > 0 && temFaixa) {
-        return `${formatDate(point.data)}: ${formatCurrency(point.pior)} (melhor caso: ${formatCurrency(point.melhor)})`;
-      }
       return `${formatDate(point.data)}: ${formatCurrency(point.pior)}`;
     })
     .join("; ");
 
   const diaSelecionado = dia ? data.find((point) => point.data === dia) : undefined;
-  // Ao escolher um dia, o painel mostra o MÊS inteiro e destaca o dia.
+  // Ao escolher um dia, o painel mostra o MÃŠS inteiro e destaca o dia.
   const mesDoDia = dia
     ? meses.find((item) => item.mes === dia.slice(0, 7)) ?? null
     : null;
@@ -292,17 +256,8 @@ export function ForecastChart({
     <>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <Segmentado
-          valor={destaque}
-          rotulo="Escala em destaque"
-          opcoes={[
-            { valor: "tudo" as Destaque, rotulo: "Tudo" },
-            { valor: "risco" as Destaque, rotulo: "Trecho de risco" },
-          ]}
-          onEscolher={setDestaque}
-        />
-        <Segmentado
           valor={zoom}
-          rotulo="Zoom do gráfico"
+          rotulo="Zoom do grÃ¡fico"
           opcoes={[
             { valor: "90" as Zoom, rotulo: "90 dias" },
             { valor: "180" as Zoom, rotulo: "6 meses" },
@@ -312,12 +267,12 @@ export function ForecastChart({
         />
       </div>
 
-      {/* Cartão fixo acima do gráfico: mostra o dia sob o cursor/teclado. */}
+      {/* CartÃ£o fixo acima do grÃ¡fico: mostra o dia sob o cursor/teclado. */}
       <div className="mb-1 flex min-h-8 items-center justify-between gap-2 text-xs">
         <p className="tabular" aria-hidden>
           {dia && diaSelecionado ? (
             <>
-              <span className="font-medium">{formatDate(dia)}</span> ·{" "}
+              <span className="font-medium">{formatDate(dia)}</span> Â·{" "}
               {formatCurrency(diaSelecionado.pior)}
             </>
           ) : (
@@ -344,12 +299,12 @@ export function ForecastChart({
         ref={areaRef}
         className="h-72 w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-80"
         role="img"
-        aria-label={`Previsão de saldo. ${summary}`}
+        aria-label={`PrevisÃ£o de saldo. ${summary}`}
         tabIndex={0}
         onKeyDown={aoTeclar}
         aria-describedby="forecast-grafico-teclado"
         onTouchMove={(event) => {
-          // Toque/arraste: escolhe o ponto mais próximo pela posição horizontal.
+          // Toque/arraste: escolhe o ponto mais prÃ³ximo pela posiÃ§Ã£o horizontal.
           const alvo = event.currentTarget.querySelector(".recharts-surface");
           if (!alvo || data.length === 0) return;
           const caixa = alvo.getBoundingClientRect();
@@ -406,7 +361,7 @@ export function ForecastChart({
                 fillOpacity={0.12}
               />
             )}
-            {/* Margem sempre visível, com rótulo próprio. */}
+            {/* Margem sempre visÃ­vel, com rÃ³tulo prÃ³prio. */}
             <ReferenceLine
               y={projection.margem}
               stroke="hsl(var(--destructive))"
@@ -444,36 +399,12 @@ export function ForecastChart({
             <Area
               type="monotone"
               dataKey="pior"
-              stackId="casos"
               stroke="hsl(var(--primary))"
               strokeWidth={2.5}
               fill="hsl(var(--primary))"
               fillOpacity={0.28}
               activeDot={{ r: 3 }}
               name="Com reservas e estimativas"
-            />
-            {temFaixa && (
-              <Area
-                type="monotone"
-                dataKey="faixa"
-                stackId="casos"
-                stroke="none"
-                fill="hsl(var(--warning))"
-                fillOpacity={0.12}
-                activeDot={false}
-                name="Reservado ou estimado"
-              />
-            )}
-            <Line
-              type="monotone"
-              dataKey="melhor"
-              stroke="hsl(var(--outline))"
-              strokeOpacity={0.8}
-              strokeWidth={1.5}
-              strokeDasharray="4 4"
-              dot={false}
-              activeDot={false}
-              name="Só o que é certo"
             />
             {marcadores.map((marcador) => (
               <ReferenceDot
@@ -503,26 +434,25 @@ export function ForecastChart({
       <ForecastLegend
         className="mt-2"
         itens={[
-          { tipo: "linha", rotulo: "Com reservas e estimativas (conservador)" },
-          { tipo: "linha-tracejada", rotulo: "Só o que é certo (otimista)" },
-          { tipo: "area", rotulo: "Reservado ou estimado" },
-          { tipo: "margem", rotulo: "Margem de segurança" },
+          { tipo: "linha", rotulo: "Saldo previsto" },
+          { tipo: "area", rotulo: "Valor estimado" },
+          { tipo: "margem", rotulo: "Margem de seguranÃ§a" },
           { tipo: "abaixo", rotulo: "Abaixo da margem" },
         ]}
       />
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Dica
-          rotulo="Como escolher um dia no gráfico"
-          texto="Toque, arraste ou use as setas do teclado no gráfico para escolher um dia e ver as movimentações."
+          rotulo="Como escolher um dia no grÃ¡fico"
+          texto="Toque, arraste ou use as setas do teclado no grÃ¡fico para escolher um dia e ver as movimentaÃ§Ãµes."
         />
         <Dica
-          rotulo="O que é a área vermelha"
-          texto="A área vermelha é o trecho em que o saldo fica abaixo da margem de segurança."
+          rotulo="O que Ã© a Ã¡rea vermelha"
+          texto="A Ã¡rea vermelha Ã© o trecho em que o saldo fica abaixo da margem de seguranÃ§a."
         />
-        <span className="text-xs text-muted-foreground">Dicas do gráfico</span>
+        <span className="text-xs text-muted-foreground">Dicas do grÃ¡fico</span>
       </div>
 
-      {/* Painel do mês do dia escolhido: o mês inteiro, com o dia destacado. */}
+      {/* Painel do mÃªs do dia escolhido: o mÃªs inteiro, com o dia destacado. */}
       <div
         id="movimentacoes-do-dia"
         className="mt-2 rounded-lg border border-border bg-card p-2.5 text-xs"
@@ -533,11 +463,11 @@ export function ForecastChart({
               <p className="font-medium">
                 {formatMonth(mesDoDia.mes)}
                 <span className="ml-1.5 font-normal text-muted-foreground">
-                  · dia {formatDate(dia)}
+                  Â· dia {formatDate(dia)}
                 </span>
               </p>
               <p className="tabular text-muted-foreground">
-                saldo final do mês: {formatCurrency(mesDoDia.saldoFinal)}
+                saldo final do mÃªs: {formatCurrency(mesDoDia.saldoFinal)}
               </p>
             </div>
 
@@ -545,6 +475,13 @@ export function ForecastChart({
               <ul className="mt-1 divide-y divide-border/60">
                 {eventosDoMes.map((event) => {
                   const ehODia = event.data === dia;
+                  const entrada = event.tipo === "entrada";
+                  const saida = event.tipo === "saida";
+                  const Icone = entrada
+                    ? ArrowDownLeft
+                    : saida
+                      ? ArrowUpRight
+                      : ArrowLeftRight;
                   return (
                     <li
                       key={event.id}
@@ -557,25 +494,41 @@ export function ForecastChart({
                         <span className="tabular shrink-0 text-muted-foreground">
                           {event.data.slice(8, 10)}
                         </span>
+                        <Icone
+                          className={cn(
+                            "h-3.5 w-3.5 shrink-0",
+                            entrada
+                              ? "text-success"
+                              : saida
+                                ? "text-terracotta"
+                                : "text-info",
+                          )}
+                          aria-hidden
+                        />
                         <span className="truncate">{event.descricao}</span>
+                        {event.certeza === "estimado" && (
+                          <span className="shrink-0 rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-normal text-warning">
+                            Estimado
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="sr-only">
+                          {entrada ? "Entrada de" : saida ? "Saída de" : "Transferência de"}
+                        </span>
                         <span
                           className={cn(
-                            "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-normal",
-                            event.certeza === "certo"
-                              ? "bg-success/15 text-success"
-                              : "bg-warning/15 text-warning",
+                            "tabular",
+                            entrada
+                              ? "text-success"
+                              : saida
+                                ? "text-terracotta"
+                                : "text-info",
                           )}
                         >
-                          {event.certeza === "certo" ? "Certo" : "Estimado"}
+                          {entrada ? "+" : saida ? "−" : ""}
+                          {formatCurrency(event.valor)}
                         </span>
-                      </span>
-                      <span className="tabular shrink-0">
-                        {event.tipo === "entrada"
-                          ? "+"
-                          : event.tipo === "saida"
-                            ? "-"
-                            : ""}
-                        {formatCurrency(event.valor)}
                       </span>
                     </li>
                   );
@@ -583,14 +536,14 @@ export function ForecastChart({
               </ul>
             ) : (
               <p className="mt-1 text-muted-foreground">
-                Nenhuma movimentação neste mês.
+                Nenhuma movimentaÃ§Ã£o neste mÃªs.
               </p>
             )}
           </>
         ) : (
           <p className="text-muted-foreground">
-            Toque, arraste ou use as setas no gráfico para ver as movimentações
-            do mês.
+            Toque, arraste ou use as setas no grÃ¡fico para ver as movimentaÃ§Ãµes
+            do mÃªs.
           </p>
         )}
       </div>
