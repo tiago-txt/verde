@@ -272,53 +272,59 @@ describe("totalDeFluxo", () => {
 describe("explicacaoDaCompra", () => {
   const visivel = (texto: string) => texto.replace(/\u00a0/g, " ");
 
-  it("separa o peso da parcela do ponto mais fundo", () => {
-    const texto = visivel(
-      explicacaoDaCompra({
-        valorParcela: 35_000,
-        parcelas: 10,
-        valorTotal: 350_000,
-        menorSaldoCom: -267_759,
-        menorSaldoSem: 19_835,
-        mesDoPior: "2027-08",
-        menorData: "2027-08-28",
-      }),
-    );
-    // Deixa claro que são 350 por mês, não 2.677 de uma vez.
-    expect(texto).toContain("10 parcelas de R$ 350,00");
-    expect(texto).toContain("R$ 3.500,00 no total");
-    // E que o ponto mais fundo vem depois de acumular as parcelas.
-    expect(texto).toContain("-R$ 2.677,59");
-    expect(texto).toContain("28/08/2027");
-    expect(texto).toContain("R$ 198,35");
+  const caso = (patch: Partial<Parameters<typeof explicacaoDaCompra>[0]> = {}) =>
+    explicacaoDaCompra({
+      dataCompra: "2026-11-28",
+      valorParcela: 35_000,
+      parcelas: 10,
+      menorSaldoSem: 19_835,
+      menorDataSem: "2027-05-23",
+      margem: 0,
+      menorSaldoCom: -267_759,
+      menorDataCom: "2027-08-28",
+      primeiraFalta: { data: "2027-01-28", saldo: -355 },
+      ...patch,
+    });
+
+  it("mostra a folga disponível, o rompimento e o ponto mais fundo", () => {
+    const r = caso();
+    expect(visivel(r.folga)).toContain("R$ 198,35");
+    expect(visivel(r.folga)).toContain("23/05/2027");
+    expect(visivel(r.folga)).toContain("folga disponível");
+
+    // Não repete valor total nem contagem de parcelas que o usuário já digitou.
+    expect(visivel(r.folga)).not.toContain("R$ 3.500,00");
+
+    expect(visivel(r.rompimento ?? "")).toContain("10 parcelas de R$ 350,00");
+    expect(visivel(r.rompimento ?? "")).toContain("28/01/2027");
+    expect(visivel(r.rompimento ?? "")).toContain("R$ 0,00");
+
+    expect(visivel(r.pior)).toContain("-R$ 2.677,59");
+    expect(visivel(r.pior)).toContain("28/08/2027");
   });
 
   it("diz 'à vista' quando é uma parcela só", () => {
-    const texto = visivel(
-      explicacaoDaCompra({
-        valorParcela: 50_000,
-        parcelas: 1,
-        valorTotal: 50_000,
-        menorSaldoCom: 10_000,
-        menorSaldoSem: 60_000,
-        mesDoPior: "2026-12",
-        menorData: "2026-12-10",
-      }),
-    );
-    expect(texto).toContain("à vista");
+    const r = caso({ parcelas: 1, valorParcela: 350_000 });
+    expect(visivel(r.rompimento ?? "")).toContain("à vista");
   });
 
-  it("avisa quando o saldo já era negativo sem a compra", () => {
-    const texto = explicacaoDaCompra({
-      valorParcela: 10_000,
-      parcelas: 2,
-      valorTotal: 20_000,
-      menorSaldoCom: -90_000,
-      menorSaldoSem: -70_000,
-      mesDoPior: "2027-01",
-      menorData: "2027-01-10",
+  it("avisa quando o saldo já começa abaixo da margem", () => {
+    const r = caso({ menorSaldoSem: -10_000 });
+    expect(visivel(r.folga)).toContain("abaixo da margem");
+  });
+
+  it("omite o rompimento quando nada fura a margem", () => {
+    const r = caso({
+      menorSaldoSem: 500_000,
+      menorSaldoCom: 300_000,
+      primeiraFalta: null,
     });
-    expect(texto).toContain("já ficaria");
+    expect(r.rompimento).toBeNull();
+  });
+
+  it("usa a margem configurada no texto", () => {
+    const r = caso({ margem: 50_000 });
+    expect(visivel(r.rompimento ?? "")).toContain("R$ 500,00");
   });
 });
 

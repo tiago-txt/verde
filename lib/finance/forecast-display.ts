@@ -26,39 +26,55 @@ export function contagemDeAlavancasAtivas(ativas: {
   return Number(ativas.compra) + Number(ativas.receita) + Number(ativas.reajuste);
 }
 
-/**
- * Explica o efeito de uma compra parcelada no caixa, em duas partes:
- *
- *  1. quanto cada parcela pesa no mês (o valor da parcela);
- *  2. onde o saldo fica mais fundo AO LONGO DE TODAS as parcelas — que é o
- *     fim do parcelamento, não o primeiro mês. Uma compra de R$ 3.500 em 10x
- *     tira R$ 350 por mês; se o saldo já era apertado, o pior momento é a
- *     décima parcela, e não a primeira.
- *
- * Recebe números já calculados; não recalcula nada.
- */
-export function explicacaoDaCompra(entrada: {
+export type ExplicacaoDaCompra = {
+  /** Data da compra escolhida. */
+  dataCompra: string;
+  /** Valor de cada parcela. */
   valorParcela: number;
   parcelas: number;
-  valorTotal: number;
-  menorSaldoCom: number;
+  /** Menor saldo sem a compra e a data dele. */
   menorSaldoSem: number;
-  mesDoPior: string;
-  menorData: string;
-}): string {
-  const parcela =
-    entrada.parcelas > 1
-      ? `${entrada.parcelas} parcelas de ${formatCurrency(entrada.valorParcela)}`
-      : "à vista";
-  const sobraDoMes = entrada.menorSaldoSem;
-  const pior = entrada.menorSaldoCom;
+  menorDataSem: string;
+  /** Margem configurada. */
+  margem: number;
+  /** Menor saldo com a compra e a data dele. */
+  menorSaldoCom: number;
+  menorDataCom: string;
+  /** Primeira data em que o saldo fica abaixo da margem, com a compra. */
+  primeiraFalta: { data: string; saldo: number } | null;
+};
 
-  const causa =
-    sobraDoMes < 0
-      ? `O saldo já ficaria em ${formatCurrency(sobraDoMes)} sem a compra; com as parcelas, o ponto mais fundo é ${formatCurrency(pior)} em ${formatDate(entrada.menorData)}.`
-      : `O saldo mais baixo sem a compra é ${formatCurrency(sobraDoMes)}; as parcelas consomem essa folga e o ponto mais fundo fica em ${formatCurrency(pior)} em ${formatDate(entrada.menorData)}.`;
+/**
+ * Explica o efeito de uma compra parcelada em três parágrafos:
+ *
+ *  1. onde fica o menor saldo SEM a compra (a folga que existe hoje);
+ *  2. a partir de quando a compra passa a furar a margem;
+ *  3. onde fica o ponto mais fundo e quanto falta, com a data de início.
+ *
+ * Nada é recalculado aqui: só formata números já calculados pela projeção.
+ */
+export function explicacaoDaCompra(entrada: ExplicacaoDaCompra): {
+  folga: string;
+  rompimento: string | null;
+  pior: string;
+} {
+  const limite =
+    entrada.margem === 0
+      ? "R$ 0,00"
+      : formatCurrency(entrada.margem);
 
-  return `${parcela} — ${formatCurrency(entrada.valorTotal)} no total. ${causa}`;
+  const folga =
+    entrada.menorSaldoSem < entrada.margem
+      ? `Sem a compra, o saldo já chega a ${formatCurrency(entrada.menorSaldoSem)} em ${formatDate(entrada.menorDataSem)}, abaixo da margem de ${limite}.`
+      : `Sem a compra, o seu menor saldo é ${formatCurrency(entrada.menorSaldoSem)} em ${formatDate(entrada.menorDataSem)} — essa é a folga disponível.`;
+
+  const rompimento = entrada.primeiraFalta
+    ? `Com ${entrada.parcelas > 1 ? `${entrada.parcelas} parcelas de ${formatCurrency(entrada.valorParcela)}` : "o valor à vista"}, o saldo passa a ficar abaixo da margem de ${limite} em ${formatDate(entrada.primeiraFalta.data)}, com ${formatCurrency(entrada.primeiraFalta.saldo)}.`
+    : null;
+
+  const pior = `O ponto mais fundo é ${formatCurrency(entrada.menorSaldoCom)} em ${formatDate(entrada.menorDataCom)}.`;
+
+  return { folga, rompimento, pior };
 }
 
 /** Prefixo único de tudo que olha para a frente a partir de hoje. */

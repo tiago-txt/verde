@@ -63,7 +63,10 @@ import {
   type ForecastComparisonPoint,
 } from "@/lib/finance/forecast";
 import { cn } from "@/lib/utils";
-import type { RecomendacaoDeCompra } from "@/lib/finance/purchase-date";
+import type {
+  CandidatoDeCompra,
+  RecomendacaoDeCompra,
+} from "@/lib/finance/purchase-date";
 import type {
   ForecastData,
   ForecastScenarioInput,
@@ -95,6 +98,40 @@ function ImpactoDaLinha({
         {formatCurrency(valor)}
       </span>
     </li>
+  );
+}
+
+/**
+ * Os três parágrafos da compra: folga de hoje, quando começa a faltar e o
+ * ponto mais fundo. Só apresenta; os números vêm da projeção.
+ */
+function TextoDaCompra({
+  candidato,
+  margem,
+}: {
+  candidato: CandidatoDeCompra;
+  margem: number;
+}) {
+  const texto = explicacaoDaCompra({
+    dataCompra: candidato.data,
+    valorParcela: candidato.valorParcela,
+    parcelas: candidato.parcelas,
+    menorSaldoSem: candidato.menorSaldoSemCompra,
+    menorDataSem: candidato.menorDataSemCompra,
+    margem,
+    menorSaldoCom: candidato.menorSaldo,
+    menorDataCom: candidato.menorData,
+    primeiraFalta: candidato.primeiraFalta,
+  });
+
+  return (
+    <div className="space-y-1 text-xs">
+      <p className="text-muted-foreground">{texto.folga}</p>
+      {texto.rompimento && (
+        <p className="text-warning">{texto.rompimento}</p>
+      )}
+      <p className="font-medium">{texto.pior}</p>
+    </div>
   );
 }
 
@@ -148,13 +185,22 @@ function CartaoAntesDepois({
  */
 function RecomendacaoDeData({
   dados,
+  margem,
+  dataEscolhida,
   onUsar,
 }: {
   dados: RecomendacaoDeCompra;
+  margem: number;
+  /** Data que está no campo; é ela que o painel comenta. */
+  dataEscolhida: string;
   onUsar: (data: string) => void;
 }) {
   const { melhor, melhorAte, menosRuim, mesAtual } = dados;
-  const atual = dados.candidatos.find((c) => c.mes === mesAtual);
+  const mesEscolhido = dataEscolhida.slice(0, 7);
+  // Comenta a data do campo; se ela estiver fora do horizonte, cai no mês atual.
+  const atual =
+    dados.candidatos.find((c) => c.mes === mesEscolhido) ??
+    dados.candidatos.find((c) => c.mes === mesAtual);
   const sugestao = melhor ?? menosRuim;
   if (!sugestao) return null;
 
@@ -176,17 +222,9 @@ function RecomendacaoDeData({
           Em todos os meses do horizonte, a compra leva o saldo abaixo da margem.
           O mês menos ruim é {formatMonth(sugestao.mes)}:
         </p>
-        <p className="rounded-md border border-border bg-card px-2 py-1.5 text-xs">
-          {explicacaoDaCompra({
-            valorParcela: sugestao.valorParcela,
-            parcelas: sugestao.parcelas,
-            valorTotal: sugestao.valorParcela * sugestao.parcelas,
-            menorSaldoCom: sugestao.menorSaldo,
-            menorSaldoSem: sugestao.menorSaldoSemCompra,
-            mesDoPior: sugestao.mesDoPior,
-            menorData: sugestao.menorData,
-          })}
-        </p>
+        <div className="rounded-md border border-border bg-card px-2 py-1.5">
+          <TextoDaCompra candidato={sugestao} margem={margem} />
+        </div>
         <p className="text-xs text-muted-foreground">
           Para caber no caixa: reduza o valor, aumente o prazo ou espere uma
           entrada maior.
@@ -200,20 +238,33 @@ function RecomendacaoDeData({
       className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3"
       aria-live="polite"
     >
-      <div className="flex items-start gap-2">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">
-            {melhorAte && melhorAte.mes !== melhor.mes
-              ? `Pode comprar de ${formatMonth(melhor.mes)} a ${formatMonth(melhorAte.mes)}`
-              : `Pode comprar em ${formatMonth(melhor.mes)}`}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Menor saldo de {formatCurrency(melhor.menorSaldo)} em{" "}
-            {formatDate(melhor.menorData)}, com as parcelas até{" "}
-            {formatDate(melhor.fimDaJanela)} — sem ficar abaixo da margem.
-          </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-2">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {melhorAte && melhorAte.mes !== melhor.mes
+                ? `Pode comprar de ${formatMonth(melhor.mes)} a ${formatMonth(melhorAte.mes)}`
+                : `Pode comprar a partir de ${formatMonth(melhor.mes)}`}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              O seu menor saldo é {formatCurrency(melhor.menorSaldo)} em{" "}
+              {formatDate(melhor.menorData)}. Com as parcelas terminando em{" "}
+              {formatDate(melhor.fimDaJanela)}, o saldo fica sempre acima da
+              margem de {formatCurrency(margem)}.
+            </p>
+          </div>
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-12 w-full shrink-0 sm:h-9 sm:w-auto"
+          onClick={() => onUsar(melhor.data)}
+        >
+          Usar {formatDate(melhor.data)}
+        </Button>
       </div>
 
       {atual && atual.mes !== melhor.mes && (
@@ -221,53 +272,54 @@ function RecomendacaoDeData({
           <p className="font-medium text-muted-foreground">
             Se comprar em {formatMonth(atual.mes)}
           </p>
-          <p className="mt-0.5">
-            {explicacaoDaCompra({
-              valorParcela: atual.valorParcela,
-              parcelas: atual.parcelas,
-              valorTotal: atual.valorParcela * atual.parcelas,
-              menorSaldoCom: atual.menorSaldo,
-              menorSaldoSem: atual.menorSaldoSemCompra,
-              mesDoPior: atual.mesDoPior,
-              menorData: atual.menorData,
-            })}
-          </p>
+          <div className="mt-0.5">
+            <TextoDaCompra candidato={atual} margem={margem} />
+          </div>
         </div>
       )}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="h-12 w-full sm:h-9"
-        onClick={() => onUsar(melhor.data)}
-      >
-        Usar {formatDate(melhor.data)}
-      </Button>
-
       <details className="text-xs">
         <summary className="cursor-pointer select-none py-2 text-muted-foreground">
-          Ver os meses
+          Ver os meses ({dados.candidatos.length})
         </summary>
-        <ul className="mt-1 space-y-1">
+        <p className="mt-1 text-muted-foreground">
+          Cada mês é uma simulação própria: comprar naquele mês e pagar todas as
+          parcelas. A coluna mostra o pior saldo de toda essa simulação — não do
+          mês.
+        </p>
+        <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {dados.candidatos.map((candidato) => (
             <li
               key={candidato.mes}
-              className="flex items-baseline justify-between gap-2"
+              className="flex items-baseline justify-between gap-2 border-b border-border/50 py-1 last:border-b-0"
             >
-              <span className="truncate">{formatMonth(candidato.mes)}</span>
-              <span
-                className={cn(
-                  "tabular shrink-0",
-                  candidato.criaNegativo && "text-error-text",
+              <span className="flex min-w-0 items-baseline gap-1.5 truncate">
+                {formatMonth(candidato.mes)}
+                {candidato.criaNegativo && (
+                  <span className="shrink-0 rounded-full bg-destructive/15 px-1.5 py-0.5 text-xs text-error-text">
+                    fica abaixo
+                  </span>
                 )}
-              >
-                mínimo {formatCurrency(candidato.menorSaldo)}
+              </span>
+              <span className="shrink-0 text-right">
+                <span
+                  className={cn(
+                    "tabular block",
+                    candidato.criaNegativo
+                      ? "text-error-text"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  pior {formatCurrency(candidato.menorSaldo)}
+                </span>
+                <span className="tabular block text-muted-foreground">
+                  em {formatDate(candidato.menorData)}
+                </span>
               </span>
             </li>
           ))}
         </ul>
-        <p className="mt-1 text-muted-foreground">
+        <p className="mt-2 text-muted-foreground">
           {mesesSeguros} de {dados.candidatos.length} meses mantêm o saldo acima
           da margem.
         </p>
@@ -842,25 +894,6 @@ export function ForecastSimulator({
                 </button>
               )}
             </div>
-
-            {erroRecomendacao && (
-              <div className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
-                <p className="text-error-text">{erroRecomendacao}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-1 h-12 sm:h-8"
-                  onClick={recomendarData}
-                >
-                  Tentar novamente
-                </Button>
-              </div>
-            )}
-
-            {(recomendacao?.melhor || recomendacao?.menosRuim) && (
-              <RecomendacaoDeData dados={recomendacao!} onUsar={setDataCompra} />
-            )}
           </div>
           <div className="space-y-1">
             <Label htmlFor="sim-compra-destino" className="text-xs">
@@ -912,6 +945,30 @@ export function ForecastSimulator({
             </p>
           </div>
         </div>
+
+        {erroRecomendacao && (
+          <div className="rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs">
+            <p className="text-error-text">{erroRecomendacao}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1 h-12 sm:h-8"
+              onClick={recomendarData}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        {(recomendacao?.melhor || recomendacao?.menosRuim) && (
+          <RecomendacaoDeData
+            dados={recomendacao!}
+            margem={margem}
+            dataEscolhida={dataCompra}
+            onUsar={setDataCompra}
+          />
+        )}
       </ForecastSkill>
 
       <ForecastSkill

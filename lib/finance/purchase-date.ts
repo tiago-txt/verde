@@ -42,8 +42,12 @@ export type CandidatoDeCompra = {
   parcelas: number;
   /** Saldo no pior momento SEM a compra, no mesmo intervalo. */
   menorSaldoSemCompra: number;
+  /** Data do pior momento SEM a compra. */
+  menorDataSemCompra: string;
   /** Mês em que o saldo fica mais fundo. */
   mesDoPior: string;
+  /** Primeira data em que o saldo fica abaixo da margem, com a compra. */
+  primeiraFalta: { data: string; saldo: number } | null;
 };
 
 export type RecomendacaoDeCompra = {
@@ -126,7 +130,12 @@ export function recomendarDataDaCompra(
       valorParcela: eventosDaCompra[0]?.valor ?? 0,
       parcelas: eventosDaCompra.length,
       menorSaldoSemCompra: menorSem.saldo,
+      menorDataSemCompra: menorSem.data,
       mesDoPior: menor.data.slice(0, 7),
+      primeiraFalta: (() => {
+        const ponto = depois.pontos.find((p) => p.saldo < margem);
+        return ponto ? { data: ponto.data, saldo: ponto.saldo } : null;
+      })(),
     });
   }
 
