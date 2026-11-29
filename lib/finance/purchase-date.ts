@@ -36,6 +36,14 @@ export type CandidatoDeCompra = {
   criaNegativo: boolean;
   /** Diferença no saldo final do horizonte em relação a não comprar. */
   impactoNoFim: number;
+  /** Valor de cada parcela (a primeira leva o resto da divisão). */
+  valorParcela: number;
+  /** Quantas parcelas. */
+  parcelas: number;
+  /** Saldo no pior momento SEM a compra, no mesmo intervalo. */
+  menorSaldoSemCompra: number;
+  /** Mês em que o saldo fica mais fundo. */
+  mesDoPior: string;
 };
 
 export type RecomendacaoDeCompra = {
@@ -98,6 +106,15 @@ export function recomendarDataDaCompra(
     const menor = menorSaldoDaSerie(depois);
     const saldoFinal = depois.pontos.at(-1)?.saldo ?? depois.saldoInicial;
 
+    // Até onde o saldo cairia SEM a compra, no mesmo intervalo: é o que mostra
+    // quanto do buraco é da compra e quanto já era do mês.
+    const semCompra = construirProjecao({
+      ...base.entrada,
+      fim,
+      eventos: base.entrada.eventos,
+    });
+    const menorSem = menorSaldoDaSerie(semCompra);
+
     candidatos.push({
       data: dia,
       mes,
@@ -106,6 +123,10 @@ export function recomendarDataDaCompra(
       menorData: menor.data,
       criaNegativo: menor.saldo < margem,
       impactoNoFim: saldoFinal - saldoFinalSemCompra,
+      valorParcela: eventosDaCompra[0]?.valor ?? 0,
+      parcelas: eventosDaCompra.length,
+      menorSaldoSemCompra: menorSem.saldo,
+      mesDoPior: menor.data.slice(0, 7),
     });
   }
 

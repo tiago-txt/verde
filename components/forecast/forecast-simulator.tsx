@@ -47,6 +47,7 @@ import {
   diferencasMensais,
   dominioComFolga,
   descreverItemDoSimulador,
+  explicacaoDaCompra,
   fraseDoVeredito,
   monthTicks,
   resumoDaCompra,
@@ -173,13 +174,22 @@ function RecomendacaoDeData({
         </p>
         <p className="text-xs text-muted-foreground">
           Em todos os meses do horizonte, a compra leva o saldo abaixo da margem.
-          O mês menos ruim ({formatMonth(sugestao.mes)}) ainda deixa o menor saldo
-          em {formatCurrency(sugestao.menorSaldo)}, em{" "}
-          {formatDate(sugestao.menorData)}.
+          O mês menos ruim é {formatMonth(sugestao.mes)}:
+        </p>
+        <p className="rounded-md border border-border bg-card px-2 py-1.5 text-xs">
+          {explicacaoDaCompra({
+            valorParcela: sugestao.valorParcela,
+            parcelas: sugestao.parcelas,
+            valorTotal: sugestao.valorParcela * sugestao.parcelas,
+            menorSaldoCom: sugestao.menorSaldo,
+            menorSaldoSem: sugestao.menorSaldoSemCompra,
+            mesDoPior: sugestao.mesDoPior,
+            menorData: sugestao.menorData,
+          })}
         </p>
         <p className="text-xs text-muted-foreground">
           Para caber no caixa: reduza o valor, aumente o prazo ou espere uma
-          entrada maior. Nenhum mês do horizonte escapou da margem.
+          entrada maior.
         </p>
       </section>
     );
@@ -203,14 +213,27 @@ function RecomendacaoDeData({
             {formatDate(melhor.menorData)}, com as parcelas até{" "}
             {formatDate(melhor.fimDaJanela)} — sem ficar abaixo da margem.
           </p>
-          {atual && atual.mes !== melhor.mes && (
-            <p className="text-xs text-muted-foreground">
-              Comprando em {formatMonth(atual.mes)}, o menor saldo cairia para{" "}
-              {formatCurrency(atual.menorSaldo)}.
-            </p>
-          )}
         </div>
       </div>
+
+      {atual && atual.mes !== melhor.mes && (
+        <div className="rounded-md border border-border bg-card px-2 py-1.5 text-xs">
+          <p className="font-medium text-muted-foreground">
+            Se comprar em {formatMonth(atual.mes)}
+          </p>
+          <p className="mt-0.5">
+            {explicacaoDaCompra({
+              valorParcela: atual.valorParcela,
+              parcelas: atual.parcelas,
+              valorTotal: atual.valorParcela * atual.parcelas,
+              menorSaldoCom: atual.menorSaldo,
+              menorSaldoSem: atual.menorSaldoSemCompra,
+              mesDoPior: atual.mesDoPior,
+              menorData: atual.menorData,
+            })}
+          </p>
+        </div>
+      )}
 
       <Button
         type="button"

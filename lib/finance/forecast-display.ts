@@ -26,6 +26,41 @@ export function contagemDeAlavancasAtivas(ativas: {
   return Number(ativas.compra) + Number(ativas.receita) + Number(ativas.reajuste);
 }
 
+/**
+ * Explica o efeito de uma compra parcelada no caixa, em duas partes:
+ *
+ *  1. quanto cada parcela pesa no mês (o valor da parcela);
+ *  2. onde o saldo fica mais fundo AO LONGO DE TODAS as parcelas — que é o
+ *     fim do parcelamento, não o primeiro mês. Uma compra de R$ 3.500 em 10x
+ *     tira R$ 350 por mês; se o saldo já era apertado, o pior momento é a
+ *     décima parcela, e não a primeira.
+ *
+ * Recebe números já calculados; não recalcula nada.
+ */
+export function explicacaoDaCompra(entrada: {
+  valorParcela: number;
+  parcelas: number;
+  valorTotal: number;
+  menorSaldoCom: number;
+  menorSaldoSem: number;
+  mesDoPior: string;
+  menorData: string;
+}): string {
+  const parcela =
+    entrada.parcelas > 1
+      ? `${entrada.parcelas} parcelas de ${formatCurrency(entrada.valorParcela)}`
+      : "à vista";
+  const sobraDoMes = entrada.menorSaldoSem;
+  const pior = entrada.menorSaldoCom;
+
+  const causa =
+    sobraDoMes < 0
+      ? `O saldo já ficaria em ${formatCurrency(sobraDoMes)} sem a compra; com as parcelas, o ponto mais fundo é ${formatCurrency(pior)} em ${formatDate(entrada.menorData)}.`
+      : `O saldo mais baixo sem a compra é ${formatCurrency(sobraDoMes)}; as parcelas consomem essa folga e o ponto mais fundo fica em ${formatCurrency(pior)} em ${formatDate(entrada.menorData)}.`;
+
+  return `${parcela} — ${formatCurrency(entrada.valorTotal)} no total. ${causa}`;
+}
+
 /** Prefixo único de tudo que olha para a frente a partir de hoje. */
 export const PREFIXO_DA_FRENTE = "A partir de hoje, ";
 

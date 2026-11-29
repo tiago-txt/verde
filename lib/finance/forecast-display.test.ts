@@ -6,6 +6,7 @@ import {
   descreverItemDoSimulador,
   diferencasMensais,
   dominioComFolga,
+  explicacaoDaCompra,
   fechamentoDoMes,
   fraseDoAlerta,
   fraseDoVeredito,
@@ -265,6 +266,59 @@ describe("totalDeFluxo", () => {
         { entradas: 100_000, saidas: 200_000 },
       ]),
     ).toEqual({ entradas: 400_000, saidas: 450_000, liquido: -50_000 });
+  });
+});
+
+describe("explicacaoDaCompra", () => {
+  const visivel = (texto: string) => texto.replace(/\u00a0/g, " ");
+
+  it("separa o peso da parcela do ponto mais fundo", () => {
+    const texto = visivel(
+      explicacaoDaCompra({
+        valorParcela: 35_000,
+        parcelas: 10,
+        valorTotal: 350_000,
+        menorSaldoCom: -267_759,
+        menorSaldoSem: 19_835,
+        mesDoPior: "2027-08",
+        menorData: "2027-08-28",
+      }),
+    );
+    // Deixa claro que são 350 por mês, não 2.677 de uma vez.
+    expect(texto).toContain("10 parcelas de R$ 350,00");
+    expect(texto).toContain("R$ 3.500,00 no total");
+    // E que o ponto mais fundo vem depois de acumular as parcelas.
+    expect(texto).toContain("-R$ 2.677,59");
+    expect(texto).toContain("28/08/2027");
+    expect(texto).toContain("R$ 198,35");
+  });
+
+  it("diz 'à vista' quando é uma parcela só", () => {
+    const texto = visivel(
+      explicacaoDaCompra({
+        valorParcela: 50_000,
+        parcelas: 1,
+        valorTotal: 50_000,
+        menorSaldoCom: 10_000,
+        menorSaldoSem: 60_000,
+        mesDoPior: "2026-12",
+        menorData: "2026-12-10",
+      }),
+    );
+    expect(texto).toContain("à vista");
+  });
+
+  it("avisa quando o saldo já era negativo sem a compra", () => {
+    const texto = explicacaoDaCompra({
+      valorParcela: 10_000,
+      parcelas: 2,
+      valorTotal: 20_000,
+      menorSaldoCom: -90_000,
+      menorSaldoSem: -70_000,
+      mesDoPior: "2027-01",
+      menorData: "2027-01-10",
+    });
+    expect(texto).toContain("já ficaria");
   });
 });
 
