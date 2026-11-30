@@ -125,6 +125,21 @@ describe("previsão de saldo", () => {
     expect(projection.eventos.reduce((sum, event) => sum + (event.tipo === "entrada" ? event.valor : -event.valor), 0)).toBe(0);
   });
 
+  it("evento no próprio dia de hoje: o saldo do dia é o de depois", () => {
+    // A série tem dois pontos na mesma data: abertura e depois dos eventos.
+    // Quem lê o saldo do dia tem de pegar o segundo, não o primeiro.
+    const projection = construirProjecao(
+      input([evento({ data: HOJE, tipo: "saida", valor: 50_000 })]),
+    );
+    const noDia = projection.pontos.filter((point) => point.data === HOJE);
+    expect(noDia).toHaveLength(2);
+    expect(noDia[0]?.saldo).toBe(100_000);
+    expect(noDia[1]?.saldo).toBe(50_000);
+
+    // O acessor canônico devolve o saldo de depois dos eventos da data.
+    expect(saldoNaData(projection, HOJE)).toBe(50_000);
+  });
+
   it("soma dos eventos explica a variação total", () => {
     const eventos = [
       evento({ data: "2026-12-05", tipo: "saida", valor: 30_000 }),

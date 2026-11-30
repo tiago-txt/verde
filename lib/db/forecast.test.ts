@@ -26,6 +26,7 @@ import { getMonthBalances } from "./queries/transactions";
 import { getBudgetEventsForDayBalances } from "./queries/budgets";
 import { aplicarEventosAoSalsoDia } from "@/lib/finance/budgets";
 import { listAllCategories } from "./queries/categories";
+import { saldoNaData } from "@/lib/finance/forecast";
 import { addDaysISO, addMonths, monthRange, todayISO } from "@/lib/dates";
 
 const state = vi.hoisted(() => ({ user: null as User | null }));
@@ -310,9 +311,7 @@ describe("previsão: integração e isolamento", () => {
     const mes = hoje.slice(0, 7);
     const fim = monthRange(mes).end;
     const saldoMes = getMonthBalances(user.workspaceId, mes).byDay[fim];
-    const saldoPrevisao =
-      data.projection.pontos.find((point) => point.data === fim)?.saldo ??
-      data.projection.pontos.at(-1)?.saldo;
+    const saldoPrevisao = saldoNaData(data.projection, fim);
     expect(saldoPrevisao).toBe(saldoMes);
   });
 
@@ -362,9 +361,10 @@ describe("previsão: integração e isolamento", () => {
         ciclo: event.ciclo,
       })),
     )[fim];
-    const saldoPrevisao =
-      data.projection.pontos.find((point) => point.data === fim)?.saldo ??
-      data.projection.pontos.at(-1)?.saldo;
+    // `fim` pode ser o próprio dia de hoje: nesse caso a série tem dois pontos
+    // na mesma data (abertura e depois dos eventos), e o saldo do dia é o
+    // último. `saldoNaData` é o acessor canônico para isso.
+    const saldoPrevisao = saldoNaData(data.projection, fim);
     expect(saldoPrevisao).toBe(saldoMes);
   });
 
