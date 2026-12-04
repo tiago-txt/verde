@@ -25,6 +25,10 @@ import {
 } from "./queries/budgets";
 import { listAllCategories } from "./queries/categories";
 import { getBudgetNoticeForTransactions } from "./queries/budgets";
+import {
+  getTransactionDetail,
+  listMonthTransactions,
+} from "./queries/transactions";
 import { resolverCiclo } from "@/lib/finance/budgets";
 import { addMonths, currentMonth, todayISO } from "@/lib/dates";
 
@@ -837,5 +841,145 @@ describe("orçamento manual por lançamento", () => {
     expect(
       getBudgetCycleDetail(user.workspaceId, mercadoId, mes)?.resumo.gasto,
     ).toBe(10_000);
+  });
+
+  it("rateia o valor: cada orçamento consome só a sua parte", async () => {
+    const mercado = categoryId("Mercado");
+    const lazer = categoryId("Lazer");
+    const mes = currentMonth();
+    const mercadoId = await createBudget({
+      nome: "Mercado",
+      categoriaIds: [mercado],
+      dataInicio: mes,
+    });
+    const alimentacaoId = await createBudget({
+      nome: "Alimentação",
+      categoriaIds: [lazer],
+      dataInicio: mes,
+    });
+
+    // Compra de 150,00: 50,00 em Alimentação, 40,00 em Mercado, 60,00 fora.
+    testDb.db
+      .insert(transactions)
+      .values({
+        id: crypto.randomUUID(),
+        workspaceId: user.workspaceId,
+        tipo: "despesa",
+        descricao: "Compra dividida",
+        valor: 15_000,
+        data: todayISO(),
+        pago: true,
+        categoriaId: lazer,
+        orcamentoRateio: [
+          { budgetId: alimentacaoId, valor: 5_000 },
+          { budgetId: mercadoId, valor: 4_000 },
+        ],
+      })
+      .run();
+
+    expect(
+      getBudgetCycleDetail(user.workspaceId, alimentacaoId, mes)?.resumo.gasto,
+    ).toBe(5_000);
+    expect(
+      getBudgetCycleDetail(user.workspaceId, mercadoId, mes)?.resumo.gasto,
+    ).toBe(4_000);
+
+    // Só a parte alocada aparece na lista do ciclo, não o valor cheio.
+    const detalhe = getBudgetCycleDetail(user.workspaceId, mercadoId, mes);
+    expect(detalhe?.transactions).toHaveLength(1);
+    expect(detalhe?.resumo.restante).toBe(
+      (detalhe?.resumo.limite ?? 0) - 4_000,
+    );
+  });
+
+  it("rateio parcial deixa o restante fora de qualquer orçamento", async () => {
+    const mercado = categoryId("Mercado");
+    const mes = currentMonth();
+    const mercadoId = await createBudget({
+      nome: "Mercado",
+      categoriaIds: [mercado],
+      dataInicio: mes,
+    });
+
+    testDb.db
+      .insert(transactions)
+      .values({
+        id: crypto.randomUUID(),
+        workspaceId: user.workspaceId,
+        tipo: "despesa",
+        descricao: "Compra parcial",
+        valor: 10_000,
+        data: todayISO(),
+        pago: true,
+        categoriaId: mercado,
+        orcamentoRateio: [{ budgetId: mercadoId, valor: 5_000 }],
+      })
+      .run();
+
+    // Mesmo a categoria sendo do orçamento, só a parte conta.
+    expect(
+      getBudgetCycleDetail(user.workspaceId, mercadoId, mes)?.resumo.gasto,
+    ).toBe(5_000);
+  });
+
+  it("mostra os orçamentos do rateio na lista e no detalhe", async () => {
+    const mercado = categoryId("Mercado");
+    const lazer = categoryId("Lazer");
+    const mes = currentMonth();
+    const mercadoId = await createBudget({
+      nome: "Mercado",
+      categoriaIds: [mercado],
+      dataInicio: mes,
+    });
+    const lazerId = await createBudget({
+      nome: "Lazer",
+      categoriaIds: [lazer],
+      dataInicio: mes,
+    });
+    const id = crypto.randomUUID();
+    testDb.db
+      .insert(transactions)
+      .values({
+        id,
+        workspaceId: user.workspaceId,
+        tipo: "despesa",
+        descricao: "Compra rateada",
+        valor: 15_000,
+        data: todayISO(),
+        pago: true,
+        categoriaId: lazer,
+        orcamentoRateio: [
+          { budgetId: lazerId, valor: 5_000 },
+          { budgetId: mercadoId, valor: 4_000 },
+        ],
+      })
+      .run();
+
+    const [row] = listMonthTransactions(user.workspaceId, {
+      mes,
+      tipo: null,
+      contas: [],
+      categorias: [],
+      tags: [],
+      status: "todos",
+      q: null,
+      dias: 31,
+      detalhe: null,
+      cartoes: [],
+      comprasCartao: false,
+      de: null,
+      ate: null,
+    }).filter((item) => item.id === id);
+
+    // Vários orçamentos: o primeiro nome não pode esconder os demais.
+    expect(row?.orcamentos.map((item) => item.nome)).toEqual([
+      "Lazer",
+      "Mercado",
+    ]);
+    expect(row?.orcamentos.map((item) => item.valor)).toEqual([5_000, 4_000]);
+    expect(row?.orcamentoNome).toBe("Lazer");
+
+    const detalhe = getTransactionDetail(user.workspaceId, id);
+    expect(detalhe?.orcamentos).toHaveLength(2);
   });
 });

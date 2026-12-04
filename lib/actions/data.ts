@@ -1108,6 +1108,25 @@ export async function importJsonAction(input: {
           .onConflictDoNothing()
           .run();
       }
+
+      // Rateio do orçamento: orçamentos só têm id novo depois do loop acima.
+      for (const row of records(data.transactions)) {
+        const transactionId = transactionMap.get(text(row.id));
+        if (!transactionId) continue;
+        const rateio = Array.isArray(row.orcamentoRateio)
+          ? row.orcamentoRateio
+          : [];
+        const remapeado = rateio.flatMap((parte) => {
+          const budgetId = budgetMap.get(text(parte?.budgetId));
+          const valor = numberValue(parte?.valor);
+          return budgetId && valor > 0 ? [{ budgetId, valor }] : [];
+        });
+        if (remapeado.length === 0) continue;
+        tx.update(transactions)
+          .set({ orcamentoRateio: remapeado })
+          .where(eq(transactions.id, transactionId))
+          .run();
+      }
     });
   } catch (error) {
     console.error("[verde] erro ao importar JSON:", error);

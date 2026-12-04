@@ -22,9 +22,11 @@ import {
   creditCards,
   transactions,
   type BudgetOrigin,
+  type BudgetSplit,
   type BudgetVersionData,
 } from "@/lib/db/schema";
 import { addMonths, currentMonth, isoDateOf, monthRange, todayISO } from "@/lib/dates";
+import { consumoPeloOrcamento } from "@/lib/finance/budget-split";
 import {
   calcularCiclo,
   categoriasBloqueadas,
@@ -880,6 +882,7 @@ function loadSpending(
             cartaoFechamentoCompra: transactions.cartaoFechamentoCompra,
             orcamentoId: transactions.orcamentoId,
             orcamentoIgnorado: transactions.orcamentoIgnorado,
+            orcamentoRateio: transactions.orcamentoRateio,
             deletedAt: transactions.deletedAt,
           })
           .from(transactions)
@@ -894,6 +897,8 @@ function loadSpending(
               or(
                 inArray(transactions.categoriaId, [...allCategoryIds]),
                 isNotNull(transactions.orcamentoId),
+                // Rateio pode citar o orçamento sem a categoria dele.
+                sql`json_array_length(${transactions.orcamentoRateio}) > 0`,
               ),
             ),
           )
@@ -914,12 +919,17 @@ function loadSpending(
     );
 
     const matching = rows.flatMap((row) => {
-      if (row.orcamentoIgnorado) return [];
-      if (row.orcamentoId) {
-        if (row.orcamentoId !== budget.id) return [];
-      } else if (!row.categoriaId || !expanded.has(row.categoriaId)) {
-        return [];
-      }
+      const consumido = consumoPeloOrcamento(
+        {
+          valor: row.valor,
+          categoriaId: row.categoriaId,
+          orcamentoId: row.orcamentoId,
+          orcamentoIgnorado: row.orcamentoIgnorado,
+          orcamentoRateio: row.orcamentoRateio,
+        },
+        { id: budget.id, categoriaIds: expanded },
+      );
+      if (consumido === null) return [];
       if (!transacaoConsomeOrcamento(budget.origens, row.cartaoId)) return [];
       // Receita só reduz orçamento quando é estorno no cartão.
       if (row.tipo === "receita" && !row.cartaoId) return [];
@@ -974,6 +984,7 @@ function loadSpending(
       return [
         {
           row,
+          consumido,
           competencia,
           viaFatura: fatura?.vencimento ?? null,
         },
@@ -982,7 +993,8 @@ function loadSpending(
 
     const gasto = matching.reduce(
       (sum, item) =>
-        sum + (item.row.tipo === "despesa" ? item.row.valor : -item.row.valor),
+        sum +
+        (item.row.tipo === "despesa" ? item.consumido : -item.consumido),
       0,
     );
 
@@ -1583,9 +1595,18 @@ export function getBudgetNoticeForTransactions(
     cartaoFechamento?: number | null;
     cartaoVencimento?: number | null;
     cartaoFechamentoCompra?: "proxima_fatura" | "fatura_atual" | null;
+    orcamentoId?: string | null;
+    orcamentoIgnorado?: boolean;
+    orcamentoRateio?: BudgetSplit[] | null;
   }[],
 ): BudgetNotice | null {
-  const relevant = items.filter((item) => item.categoriaId);
+  const relevant = items.filter(
+    (item) =>
+      !item.orcamentoIgnorado &&
+      (item.categoriaId ||
+        item.orcamentoId ||
+        (item.orcamentoRateio ?? []).length > 0),
+  );
   if (relevant.length === 0) return null;
 
   const series = loadBudgetSeries(workspaceId);
@@ -1640,6 +1661,22 @@ export function getBudgetNoticeForTransactions(
       for (const ciclo of candidateCycles) {
         const budget = toResolvedBudget(row, ciclo, categoryById);
         if (!budget) continue;
+        // Só avisa de orçamentos que o lançamento realmente consome.
+        const expanded = expandirCategorias(
+          categories,
+          budget.categories.map((category) => category.id),
+        );
+        const consumido = consumoPeloOrcamento(
+          {
+            valor: 0,
+            categoriaId: item.categoriaId,
+            orcamentoId: item.orcamentoId ?? null,
+            orcamentoIgnorado: item.orcamentoIgnorado ?? false,
+            orcamentoRateio: item.orcamentoRateio ?? null,
+          },
+          { id: budget.id, categoriaIds: expanded },
+        );
+        if (consumido === null) continue;
 
         const consumed = cicloCompetencia(
           {
@@ -1657,11 +1694,6 @@ export function getBudgetNoticeForTransactions(
         );
         if (consumed !== ciclo) continue;
 
-        const expanded = expandirCategorias(
-          categories,
-          budget.categories.map((category) => category.id),
-        );
-        if (!item.categoriaId || !expanded.has(item.categoriaId)) continue;
         if (!transacaoConsomeOrcamento(budget.origens, item.cartaoId)) continue;
 
         const key = pairKey(budget.id, ciclo);

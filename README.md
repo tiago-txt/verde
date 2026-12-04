@@ -208,6 +208,13 @@ Os recortes de conta diferem de propósito entre telas:
 - Cada lançamento no cartão guarda um snapshot de fechamento/vencimento. Mudar o
   cartão recalcula os ciclos ainda abertos; ciclos já encerrados permanecem com
   o snapshot antigo.
+- **Rateio**: um lançamento pode consumir vários orçamentos de uma vez
+  (`transactions.orcamento_rateio`, lista de `{ budgetId, valor }` em centavos).
+  Cada orçamento consome só a sua parte e o que sobrar fica fora de qualquer
+  orçamento — útil para uma compra só, cobrada de uma vez, em que apenas alguns
+  itens pertencem a um envelope. Precedência: ignorado > rateio > orçamento
+  manual > categoria. Rateio vazio mantém o comportamento anterior; em parcelas,
+  a divisão é redistribuída proporcionalmente em cada uma.
 - Relatórios e dashboard continuam pela data da compra; só o consumo do
   orçamento usa a competência.
 - O chip do lançamento e o painel do orçamento mostram o ciclo real consumido e,

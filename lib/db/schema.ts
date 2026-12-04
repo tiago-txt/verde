@@ -85,6 +85,15 @@ export type BudgetExceptionType = (typeof BUDGET_EXCEPTION_TYPES)[number];
 export const BUDGET_VALUE_BASES = ["total", "mensal"] as const;
 export type BudgetValueBase = (typeof BUDGET_VALUE_BASES)[number];
 
+/**
+ * Parte de um lançamento alocada a um orçamento. O que não estiver no rateio
+ * não consome orçamento. `valor` em centavos.
+ */
+export type BudgetSplit = {
+  budgetId: string;
+  valor: number;
+};
+
 /** Campos de configuração que podem variar por vigência/exceção. */
 export type BudgetVersionData = {
   nome: string;
@@ -128,6 +137,8 @@ export type RecurrenceTemplate = {
   pago: boolean;
   /** Deslocamento manual do ciclo de orçamento (-2..+2). */
   orcamentoDeslocamento?: number;
+  /** Rateio do valor entre orçamentos, copiado para cada ocorrência. */
+  orcamentoRateio?: BudgetSplit[];
   cartaoFechamento?: number | null;
   cartaoVencimento?: number | null;
   cartaoFechamentoCompra?: CardClosingBehavior | null;
@@ -409,6 +420,14 @@ export const transactions = sqliteTable(
     orcamentoIgnorado: integer("orcamento_ignorado", { mode: "boolean" })
       .notNull()
       .default(false),
+    /**
+     * Rateio do valor entre orçamentos. Vazio = comportamento anterior
+     * (`orcamentoId`/categoria). O que sobrar do rateio fica fora de orçamento.
+     */
+    orcamentoRateio: text("orcamento_rateio", { mode: "json" })
+      .$type<BudgetSplit[]>()
+      .notNull()
+      .default([]),
     ...timestamps,
     deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   },

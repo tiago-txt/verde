@@ -1,0 +1,1 @@
+ALTER TABLE `transactions` ADD `orcamento_rateio` text DEFAULT '[]' NOT NULL;

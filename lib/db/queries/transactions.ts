@@ -25,6 +25,7 @@ import {
   transactions,
   type RecurrenceFrequency,
   type RecurrenceTemplate,
+  type BudgetSplit,
   type TransactionType,
 } from "@/lib/db/schema";
 import { eachDayOfMonth, addMonths, currentMonth, monthRange, todayISO } from "@/lib/dates";
@@ -95,6 +96,8 @@ export type TransactionListItem = {
   orcamentoId: string | null;
   /** Compra não consome orçamento. */
   orcamentoIgnorado: boolean;
+  /** Rateio do valor entre orçamentos (vazio = regra por categoria/manual). */
+  orcamentoRateio: BudgetSplit[];
   /** Nome e ciclo do orçamento realmente consumido (competência). */
   orcamentoNome: string | null;
   orcamentoCiclo: string | null;
@@ -102,6 +105,18 @@ export type TransactionListItem = {
   orcamentoIcone: string | null;
   /** Vencimento da fatura que define a competência, quando é cartão. */
   orcamentoViaFatura: string | null;
+  /**
+   * Orçamentos tocados pelo lançamento. Mais de um quando há rateio; a
+   * lista vazia significa que nenhum orçamento o consome.
+   */
+  orcamentos: Array<{
+    budgetId: string;
+    nome: string;
+    ciclo: string;
+    cor: string | null;
+    icone: string | null;
+    valor: number;
+  }>;
   /** Transferência real de pagamento de fatura (oculta na lista padrão). */
   vinculadaFatura: boolean;
   categoriaId: string | null;
@@ -197,6 +212,7 @@ function selectTransactionFields() {
     orcamentoDeslocamento: transactions.orcamentoDeslocamento,
     orcamentoId: transactions.orcamentoId,
     orcamentoIgnorado: transactions.orcamentoIgnorado,
+    orcamentoRateio: transactions.orcamentoRateio,
     categoriaId: transactions.categoriaId,
     categoriaNome: categories.nome,
     categoriaCor: categories.cor,
@@ -254,12 +270,22 @@ type BudgetChipInfo = {
   orcamentoViaFatura: string | null;
   orcamentoCor: string | null;
   orcamentoIcone: string | null;
+  /** Orçamentos do rateio (vazio quando o consumo é único). */
+  orcamentos: Array<{
+    budgetId: string;
+    nome: string;
+    ciclo: string;
+    cor: string | null;
+    icone: string | null;
+    valor: number;
+  }>;
 };
 
 type BudgetChipRow = {
   id: string;
   tipo: TransactionType;
   data: string;
+  valor: number;
   categoriaId: string | null;
   cartaoId: string | null;
   faturaChaveOverride: string | null;
@@ -272,6 +298,7 @@ type BudgetChipRow = {
   orcamentoDeslocamento: number;
   orcamentoId: string | null;
   orcamentoIgnorado: boolean;
+  orcamentoRateio: BudgetSplit[];
 };
 
 /**
@@ -290,8 +317,9 @@ function resolveBudgetChips(
   for (const row of rows) {
     if (row.tipo === "transferencia") continue;
     if (row.orcamentoIgnorado) continue;
-    if (!row.categoriaId && !row.orcamentoId) continue;
-    const manualBudgetId = row.orcamentoId;
+    const temRateio = (row.orcamentoRateio ?? []).length > 0;
+    if (!row.categoriaId && !row.orcamentoId && !temRateio) continue;
+    const manualBudgetId = temRateio ? null : row.orcamentoId;
     const card = row.cartaoId
       ? resolveCompetenceCard(
           {
@@ -317,10 +345,14 @@ function resolveBudgetChips(
       orcamentoDeslocamento: row.orcamentoDeslocamento,
     };
     const monthKey = row.data.slice(0, 7);
+    const rateio = row.orcamentoRateio ?? [];
+    const doRateio = new Set(rateio.map((parte) => parte.budgetId));
+    const encontrados: BudgetChipInfo["orcamentos"] = [];
 
     for (const item of series) {
       if (item.arquivado) continue;
       if (manualBudgetId && item.id !== manualBudgetId) continue;
+      if (temRateio && !doRateio.has(item.id)) continue;
       let found = false;
       for (let delta = -12; delta <= 6 && !found; delta += 1) {
         const ciclo = addMonths(monthKey, delta);
@@ -334,23 +366,39 @@ function resolveBudgetChips(
         ) {
           continue;
         }
-        if (!manualBudgetId) {
+        // Com rateio, o vínculo vem da própria lista (só os citados entram).
+        if (!manualBudgetId && !temRateio) {
           const expanded = expandirCategorias(categories, resolved.categoriaIds);
           if (!row.categoriaId || !expanded.has(row.categoriaId)) continue;
         }
         if (!transacaoConsomeOrcamento(resolved.origens, row.cartaoId)) continue;
 
-        chips.set(row.id, {
-          orcamentoNome: resolved.nome,
-          orcamentoCiclo: ciclo,
-          orcamentoViaFatura:
-            faturaDaTransacao(transaction, card)?.vencimento ?? null,
-          orcamentoCor: resolved.cor,
-          orcamentoIcone: resolved.icone,
+        encontrados.push({
+          budgetId: item.id,
+          nome: resolved.nome,
+          ciclo,
+          cor: resolved.cor,
+          icone: resolved.icone,
+          valor:
+            rateio.find((parte) => parte.budgetId === item.id)?.valor ??
+            row.valor,
         });
         found = true;
       }
-      if (found) break;
+      if (found && !temRateio) break;
+    }
+
+    const primeiro = encontrados[0];
+    if (primeiro) {
+      chips.set(row.id, {
+        orcamentoNome: primeiro.nome,
+        orcamentoCiclo: primeiro.ciclo,
+        orcamentoViaFatura:
+          faturaDaTransacao(transaction, card)?.vencimento ?? null,
+        orcamentoCor: primeiro.cor,
+        orcamentoIcone: primeiro.icone,
+        orcamentos: encontrados,
+      });
     }
   }
 
@@ -369,6 +417,7 @@ function withBudgetChip<T extends BudgetChipRow>(
     orcamentoCor: chip?.orcamentoCor ?? null,
     orcamentoIcone: chip?.orcamentoIcone ?? null,
     orcamentoViaFatura: chip?.orcamentoViaFatura ?? null,
+    orcamentos: chip?.orcamentos ?? [],
   };
 }
 
@@ -484,6 +533,7 @@ export function listMonthTransactions(
       orcamentoCor: chip?.orcamentoCor ?? null,
       orcamentoIcone: chip?.orcamentoIcone ?? null,
       orcamentoViaFatura: chip?.orcamentoViaFatura ?? null,
+      orcamentos: chip?.orcamentos ?? [],
       vinculadaFatura: Boolean(row.faturaChave),
       tags: tagMap.get(row.id) ?? [],
     };
@@ -870,6 +920,7 @@ export function ensureRecurrencesForMonth(
             observacao: template.observacao,
             recorrenciaId: recurrence.id,
             orcamentoDeslocamento: template.orcamentoDeslocamento ?? 0,
+            orcamentoRateio: template.orcamentoRateio ?? [],
             cartaoFechamento: template.cartaoFechamento ?? null,
             cartaoVencimento: template.cartaoVencimento ?? null,
             cartaoFechamentoCompra: template.cartaoFechamentoCompra ?? null,

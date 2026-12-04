@@ -32,10 +32,16 @@ import {
   ciclosRelevantesParaMes,
   cicloDaData,
   expandirCategorias,
+  intervaloDoCiclo,
   resolverCiclo,
   transacaoConsomeOrcamento,
 } from "@/lib/finance/budgets";
-import { cicloCompetencia, faturaDaTransacao } from "@/lib/finance/competence";
+import { consumoPeloOrcamento } from "@/lib/finance/budget-split";
+import {
+  cicloCompetencia,
+  clampBudgetOffset,
+  faturaDaTransacao,
+} from "@/lib/finance/competence";
 import { idSchema, isoDateSchema } from "@/lib/validation/common";
 import {
   budgetCycleClosureSchema,
@@ -878,6 +884,9 @@ export type BudgetHint = {
   budgetId: string;
   nome: string;
   ciclo: string;
+  /** Intervalo inclusivo do ciclo consumido. */
+  inicio: string;
+  fim: string;
   limite: number;
   gasto: number;
   restante: number;
@@ -982,11 +991,23 @@ export async function getBudgetHintAction(input: {
         const transactionCard = transaction?.cartaoId
           ? cardById.get(transaction.cartaoId)
           : null;
+        // Mesma precedência do gasto do ciclo (rateio > manual > categoria).
+        const consumido = transaction
+          ? consumoPeloOrcamento(
+              {
+                valor: transaction.valor,
+                categoriaId: transaction.categoriaId,
+                orcamentoId: transaction.orcamentoId,
+                orcamentoIgnorado: transaction.orcamentoIgnorado,
+                orcamentoRateio: transaction.orcamentoRateio,
+              },
+              { id: row.id, categoriaIds: expanded },
+            )
+          : null;
         if (
           transaction &&
           transaction.tipo !== "transferencia" &&
-          transaction.categoriaId &&
-          (Boolean(orcamentoId) || expanded.has(transaction.categoriaId)) &&
+          consumido !== null &&
           transacaoConsomeOrcamento(resolved.origens, transaction.cartaoId) &&
           cicloCompetencia(
             {
@@ -1005,9 +1026,7 @@ export async function getBudgetHintAction(input: {
           ) === ciclo
         ) {
           const signed =
-            transaction.tipo === "despesa"
-              ? transaction.valor
-              : -transaction.valor;
+            transaction.tipo === "despesa" ? consumido : -consumido;
           gasto = Math.max(0, gasto - signed);
         }
       }
@@ -1016,6 +1035,8 @@ export async function getBudgetHintAction(input: {
         budgetId: row.id,
         nome: resolved.nome,
         ciclo,
+        inicio: detail.resumo.inicio,
+        fim: detail.resumo.fim,
         limite: detail.resumo.limite,
         gasto,
         restante: Math.max(0, detail.resumo.limite - gasto),
@@ -1112,7 +1133,11 @@ export type BudgetOption = {
   nome: string;
   cor: string;
   icone: string;
+  /** Ciclo que a escolha do deslocamento selecionou. */
   ciclo: string;
+  /** Início e fim (inclusive) desse ciclo. */
+  cicloInicio: string;
+  cicloFim: string;
   restante: number;
   limite: number;
 };
@@ -1120,17 +1145,60 @@ export type BudgetOption = {
 export async function listBudgetOptionsAction(input: {
   data: string;
   cartaoId?: string | null;
+  /** Deslocamento de ciclo escolhido no formulário (-2..+2). */
+  orcamentoDeslocamento?: number | null;
 }): Promise<BudgetOption[]> {
+  const result = await listBudgetChoicesAction(input);
+  return result.options;
+}
+
+export type BudgetCycleOption = {
+  /** Deslocamento (-1, 0, +1) relativo ao ciclo da data. */
+  deslocamento: number;
+  /** `YYYY-MM` do ciclo. */
+  ciclo: string;
+  /** Intervalo inclusivo do ciclo. */
+  inicio: string;
+  fim: string;
+  /** Orçamentos que aceitam o lançamento neste ciclo. */
+  disponivel: boolean;
+  /** Motivo curto quando indisponível, para o próprio botão. */
+  motivo: string | null;
+};
+
+export type BudgetChoices = {
+  /** Orçamentos disponíveis no ciclo escolhido. */
+  options: BudgetOption[];
+  /** Quantos orçamentos existem em cada ciclo (-1, 0, +1). */
+  disponiveisPorCiclo: Record<string, number>;
+  /** Os três ciclos com data real, disponibilidade e motivo. */
+  ciclos: BudgetCycleOption[];
+};
+
+/**
+ * Orçamentos do lançamento e disponibilidade em cada ciclo. Uma só consulta
+ * responde as duas coisas para a UI não precisar adivinhar quando um ciclo
+ * está vazio.
+ */
+export async function listBudgetChoicesAction(input: {
+  data: string;
+  cartaoId?: string | null;
+  orcamentoDeslocamento?: number | null;
+}): Promise<BudgetChoices> {
   const user = await requireUser();
   const workspaceId = user.workspaceId;
   const parsed = z
     .object({
       data: isoDateSchema,
       cartaoId: idSchema.nullable().optional(),
+      orcamentoDeslocamento: z.number().int().min(-2).max(2).optional(),
     })
     .safeParse(input);
-  if (!parsed.success) return [];
+  if (!parsed.success) {
+    return { options: [], disponiveisPorCiclo: {}, ciclos: [] };
+  }
 
+  const deslocamento = clampBudgetOffset(parsed.data.orcamentoDeslocamento);
   const { db, ws } = scopedDb(workspaceId);
   const cardRows = db
     .select({
@@ -1151,11 +1219,15 @@ export async function listBudgetOptionsAction(input: {
 
   for (const row of loadBudgetSeries(workspaceId)) {
     if (row.arquivado) continue;
-    for (let delta = -12; delta <= 2; delta += 1) {
+    // Um orçamento por série: o primeiro ciclo (do mais antigo ao mais novo)
+    // em que ela existe para este lançamento.
+    for (let delta = -14; delta <= 4; delta += 1) {
       const ciclo = addMonths(monthKey, delta);
       const resolved = resolverCiclo(row, ciclo);
       if (!resolved) continue;
-      if (!transacaoConsomeOrcamento(resolved.origens, parsed.data.cartaoId ?? null)) {
+      if (
+        !transacaoConsomeOrcamento(resolved.origens, parsed.data.cartaoId ?? null)
+      ) {
         continue;
       }
       if (
@@ -1164,6 +1236,8 @@ export async function listBudgetOptionsAction(input: {
             tipo: "despesa",
             data: parsed.data.data,
             cartaoId: parsed.data.cartaoId ?? null,
+            // A lista precisa refletir o ciclo escolhido, não só a data base.
+            orcamentoDeslocamento: deslocamento,
           },
           resolved.diaFechamento,
           card,
@@ -1177,12 +1251,19 @@ export async function listBudgetOptionsAction(input: {
       }
       const detail = getBudgetCycleDetail(workspaceId, row.id, ciclo);
       if (!detail) continue;
+      const intervalo = intervaloDoCiclo(
+        ciclo,
+        resolved.diaFechamento,
+        resolved.periodicidadeMeses,
+      );
       out.push({
         id: row.id,
         nome: resolved.nome,
         cor: resolved.cor,
         icone: resolved.icone,
         ciclo,
+        cicloInicio: intervalo.inicio,
+        cicloFim: intervalo.fim,
         restante: detail.resumo.restante,
         limite: detail.resumo.limite,
       });
@@ -1190,5 +1271,90 @@ export async function listBudgetOptionsAction(input: {
     }
   }
 
-  return out.sort((a, b) => a.nome.localeCompare(b.nome));
+  // Disponibilidade por ciclo: o mesmo orçamento pode existir em vários, e um
+  // lançamento pode escolher o ciclo antes de mudar data/origem. Os três
+  // ciclos aparecem sempre, com data real e motivo quando vazios.
+  const disponiveisPorCiclo: Record<string, number> = {};
+  const ciclos: BudgetCycleOption[] = [];
+  // Sem orçamento no ciclo ainda precisamos da data real do botão: o dia de
+  // fechamento de qualquer série ativa é a melhor referência disponível.
+  const serieReferencia = loadBudgetSeries(workspaceId).find(
+    (row) => !row.arquivado,
+  );
+  const fechamentoPadrao =
+    serieReferencia?.versions.at(-1)?.diaFechamento ?? 1;
+  const periodicidadePadrao =
+    serieReferencia?.versions.at(-1)?.periodicidadeMeses ?? 1;
+
+  for (const delta of [-1, 0, 1]) {
+    const alvo = addMonths(monthKey, delta);
+    let quantidade = 0;
+    let intervalo: { inicio: string; fim: string } | null = null;
+
+    for (const row of loadBudgetSeries(workspaceId)) {
+      if (row.arquivado) continue;
+      for (let passos = -14; passos <= 4; passos += 1) {
+        const ciclo = addMonths(monthKey, passos);
+        const resolved = resolverCiclo(row, ciclo);
+        if (!resolved) continue;
+        if (
+          !transacaoConsomeOrcamento(
+            resolved.origens,
+            parsed.data.cartaoId ?? null,
+          )
+        ) {
+          continue;
+        }
+        if (
+          cicloCompetencia(
+            {
+              tipo: "despesa",
+              data: parsed.data.data,
+              cartaoId: parsed.data.cartaoId ?? null,
+              orcamentoDeslocamento: delta,
+            },
+            resolved.diaFechamento,
+            card,
+            {
+              periodicidadeMeses: resolved.periodicidadeMeses,
+              dataInicio: resolved.dataInicio,
+            },
+          ) !== ciclo
+        ) {
+          continue;
+        }
+        quantidade += 1;
+        // O dia de fechamento define o intervalo de todos os orçamentos; se as
+        // séries divergirem, vale a primeira que respondeu.
+        intervalo ??= intervaloDoCiclo(
+          ciclo,
+          resolved.diaFechamento,
+          resolved.periodicidadeMeses,
+        );
+        break;
+      }
+    }
+
+    intervalo ??= intervaloDoCiclo(
+      alvo,
+      fechamentoPadrao,
+      periodicidadePadrao,
+    );
+
+    disponiveisPorCiclo[delta] = quantidade;
+    ciclos.push({
+      deslocamento: delta,
+      ciclo: alvo,
+      inicio: intervalo.inicio,
+      fim: intervalo.fim,
+      disponivel: quantidade > 0,
+      motivo: quantidade > 0 ? null : "Sem orçamento",
+    });
+  }
+
+  return {
+    options: out.sort((a, b) => a.nome.localeCompare(b.nome)),
+    disponiveisPorCiclo,
+    ciclos,
+  };
 }

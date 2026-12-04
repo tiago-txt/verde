@@ -248,3 +248,55 @@ describe("migration 0008 (versões e exceções de orçamento)", () => {
     ).toBe(1);
   });
 });
+
+describe("migration 0022 (rateio do orçamento)", () => {
+  it("adiciona a coluna em banco existente sem perder lançamentos", () => {
+    testDb = createPreviousStageDatabase(21);
+    const db = testDb.sqlite;
+    db.prepare(
+      "insert into workspaces (id, nome, created_at) values ('ws-1', 'Workspace', ?)",
+    ).run(NOW);
+    db.prepare(
+      `insert into users (id, workspace_id, nome, email, senha_hash, role, is_admin, ativo, must_change_password, created_at, updated_at)
+       values ('user-1', 'ws-1', 'Ana', 'ana@verde.local', 'hash', 'membro', 0, 1, 0, ?, ?)`,
+    ).run(NOW, NOW);
+    const antes = Number(
+      (
+        db
+          .prepare("select count(*) as total from transactions")
+          .get() as { total: number }
+      ).total,
+    );
+    db.prepare(
+      `insert into transactions (id, workspace_id, tipo, descricao, valor, data, pago, created_at, updated_at)
+       values ('tx-1', 'ws-1', 'despesa', 'Mercado', 5000, '2026-01-10', 1, ?, ?)`,
+    ).run(NOW, NOW);
+
+    migrateRemaining(testDb);
+
+    const columns = db
+      .prepare("pragma table_info(transactions)")
+      .all() as { name: string; dflt_value: string | null }[];
+    const coluna = columns.find((column) => column.name === "orcamento_rateio");
+    expect(coluna).toBeDefined();
+    expect(coluna?.dflt_value).toBe("'[]'");
+
+    const row = db
+      .prepare(
+        "select id, valor, orcamento_rateio from transactions where id = 'tx-1'",
+      )
+      .get() as { id: string; valor: number; orcamento_rateio: string };
+    expect(row.valor).toBe(5000);
+    expect(JSON.parse(row.orcamento_rateio)).toEqual([]);
+    expect(
+      Number(
+        (
+          db
+            .prepare("select count(*) as total from transactions")
+            .get() as { total: number }
+        ).total,
+      ),
+    ).toBe(antes + 1);
+    expect(db.pragma("foreign_key_check")).toEqual([]);
+  });
+});

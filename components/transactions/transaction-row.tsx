@@ -536,28 +536,52 @@ export const TransactionRow = memo(function TransactionRow({
                   </span>
                 </>
               )}
-              {budgetCycle && (
+              {budgetCycle && transaction.orcamentos.length > 1 ? (
                 <>
                   {hasContact && <span aria-hidden="true">·</span>}
                   <span className="inline-flex min-w-0 items-center gap-1">
                     <EntityTile
                       kind="orcamento"
                       entity={{
-                        id: transaction.orcamentoNome,
-                        nome: transaction.orcamentoNome,
-                        cor: transaction.orcamentoCor,
-                        icone: transaction.orcamentoIcone,
+                        id: transaction.orcamentos[0]?.budgetId,
+                        nome: transaction.orcamentos[0]?.nome,
+                        cor: transaction.orcamentos[0]?.cor,
+                        icone: transaction.orcamentos[0]?.icone,
                       }}
                       size="xxs"
                       plain
                       className="shrink-0 rounded-[6px]"
                     />
                     <span className="truncate">
-                      {transaction.orcamentoNome ?? "Orçamento"}{" "}
-                      {formatMonthShort(budgetCycle)}
+                      {transaction.orcamentos[0]?.nome ?? "Orçamento"} +
+                      {transaction.orcamentos.length - 1}
                     </span>
                   </span>
                 </>
+              ) : (
+                budgetCycle && (
+                  <>
+                    {hasContact && <span aria-hidden="true">·</span>}
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <EntityTile
+                        kind="orcamento"
+                        entity={{
+                          id: transaction.orcamentoNome,
+                          nome: transaction.orcamentoNome,
+                          cor: transaction.orcamentoCor,
+                          icone: transaction.orcamentoIcone,
+                        }}
+                        size="xxs"
+                        plain
+                        className="shrink-0 rounded-[6px]"
+                      />
+                      <span className="truncate">
+                        {transaction.orcamentoNome ?? "Orçamento"}{" "}
+                        {formatMonthShort(budgetCycle)}
+                      </span>
+                    </span>
+                  </>
+                )
               )}
             </span>
           )}

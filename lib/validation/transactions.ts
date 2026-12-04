@@ -3,6 +3,10 @@ import {
   RECURRENCE_FREQUENCIES,
   TRANSACTION_TYPES,
 } from "@/lib/db/schema";
+import {
+  MAX_RATEIO_ITEMS,
+  validarRateio,
+} from "@/lib/finance/budget-split";
 import { idSchema, isoDateSchema, monthKeySchema } from "./common";
 
 const transactionFields = z.object({
@@ -49,6 +53,19 @@ const transactionFields = z.object({
   orcamentoId: idSchema.nullable().optional(),
   /** Compra não consome nenhum orçamento. */
   orcamentoIgnorado: z.boolean().optional(),
+  /**
+   * Rateio do valor entre orçamentos. Vazio mantém o comportamento por
+   * categoria/orçamento manual; o que sobrar fica fora de orçamento.
+   */
+  orcamentoRateio: z
+    .array(
+      z.object({
+        budgetId: idSchema,
+        valor: z.number().int().positive("Cada parte precisa ter valor"),
+      }),
+    )
+    .max(MAX_RATEIO_ITEMS, `Máximo de ${MAX_RATEIO_ITEMS} orçamentos`)
+    .optional(),
 });
 
 export type TransactionFormValues = z.infer<typeof transactionFields>;
@@ -66,6 +83,8 @@ type RefinableTransaction = Pick<
   | "valor"
   | "parcelas"
   | "baseValor"
+  | "orcamentoRateio"
+  | "orcamentoIgnorado"
 >;
 
 function refineTransaction(
@@ -73,6 +92,13 @@ function refineTransaction(
   ctx: z.RefinementCtx,
 ): void {
   if (value.tipo === "transferencia") {
+    if (value.orcamentoRateio && value.orcamentoRateio.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["orcamentoRateio"],
+        message: "Transferências não consomem orçamento",
+      });
+    }
     if (!value.contaId) {
       ctx.addIssue({
         code: "custom",
@@ -149,6 +175,24 @@ function refineTransaction(
       message:
         "O valor total precisa ser de pelo menos 1 centavo por parcela",
     });
+  }
+
+  if (value.orcamentoRateio && value.orcamentoRateio.length > 0) {
+    if (value.orcamentoIgnorado) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["orcamentoRateio"],
+        message: "Remova o rateio ou deixe de ignorar o orçamento",
+      });
+    }
+    const erro = validarRateio(value.orcamentoRateio, value.valor);
+    if (erro) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["orcamentoRateio"],
+        message: erro,
+      });
+    }
   }
 }
 

@@ -29,7 +29,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { EntityTile } from "@/components/entity-tile";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -57,10 +56,18 @@ import {
 } from "@/lib/actions/transactions";
 import {
   getBudgetHintAction,
-  listBudgetOptionsAction,
+  listBudgetChoicesAction,
+  type BudgetCycleOption,
   type BudgetHint,
   type BudgetOption,
 } from "@/lib/actions/budgets";
+import {
+  ajustarDeslocamento,
+  cicloTemOrcamento,
+  deveComecarSemOrcamento,
+  type CiclosDisponiveis,
+} from "@/lib/finance/budget-cycle-choice";
+import { BudgetPicker } from "./budget-picker";
 import {
   simulateForecastAction,
   type ForecastHint,
@@ -70,7 +77,7 @@ import { createTagAction } from "@/lib/actions/tags";import type {
   TransactionFormData,
   TransactionListItem,
 } from "@/lib/db/queries/transactions";
-import type { TransactionType } from "@/lib/db/schema";
+import type { BudgetSplit, TransactionType } from "@/lib/db/schema";
 import { addMonths, todayISO } from "@/lib/dates";
 import {
   buildInstallmentPlan,
@@ -117,6 +124,24 @@ const REPETITION_LABELS = {
   parcelada: "Parcelada",
 } as const;
 
+/** Fallback estável: um array novo a cada render dispararia efeitos à toa. */
+const SEM_RATEIO: BudgetSplit[] = [];
+
+/** Orçamento do formulário convertido para a opção de rateio. */
+function toOption(budget: TransactionFormData["budgets"][number]): BudgetOption {
+  return {
+    id: budget.id,
+    nome: budget.nome,
+    cor: budget.cor,
+    icone: budget.icone,
+    ciclo: "",
+    cicloInicio: "",
+    cicloFim: "",
+    restante: budget.restante ?? 0,
+    limite: 0,
+  };
+}
+
 function buildDefaults(
   transaction: TransactionListItem | null,
   formData: TransactionFormData,
@@ -150,6 +175,7 @@ function buildDefaults(
       faturaChaveOverride: transaction.faturaChaveOverride ?? null,
       orcamentoId: transaction.orcamentoId ?? null,
       orcamentoIgnorado: transaction.orcamentoIgnorado ?? false,
+      orcamentoRateio: transaction.orcamentoRateio ?? [],
       orcamentoDeslocamento: transaction.orcamentoDeslocamento ?? 0,
     };
   }
@@ -193,6 +219,7 @@ function buildDefaults(
     faturaChaveOverride: null,
     orcamentoId: null,
     orcamentoIgnorado: false,
+    orcamentoRateio: [],
     orcamentoDeslocamento: 0,
   };
 }
@@ -326,6 +353,14 @@ export function TransactionFormDialog({
   >(null);
   const [budgetHint, setBudgetHint] = useState<BudgetHint | null>(null);
   const [budgetOptions, setBudgetOptions] = useState<BudgetOption[]>([]);
+  const [ciclos, setCiclos] = useState<BudgetCycleOption[]>([]);
+  /**
+   * "Sem orçamento" escolhido pelo usuário (não o padrão derivado de ciclo
+   * vazio). Só a escolha explícita mostra o estado neutro com desfazer.
+   */
+  const [semOrcamentoExplicito, setSemOrcamentoExplicito] = useState(false);
+  const [ciclosDisponiveis, setCiclosDisponiveis] =
+    useState<CiclosDisponiveis>({});
   const [forecastHint, setForecastHint] = useState<ForecastHint | null>(null);
   const [extraTags, setExtraTags] = useState<{ id: string; nome: string }[]>([]);
   const [newTagName, setNewTagName] = useState("");
@@ -341,6 +376,11 @@ export function TransactionFormDialog({
     cartaoId: string | null;
   } | null>(null);
   const skipConfirmRef = useRef(false);
+  /**
+   * O usuário já mexeu no rateio (valor/partes)? Só enquanto não mexeu é que
+   * a parte única acompanha o valor do lançamento.
+   */
+  const rateioTocadoRef = useRef(false);
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
@@ -390,6 +430,7 @@ export function TransactionFormDialog({
   const faturaChaveOverride = watch("faturaChaveOverride");
   const orcamentoId = watch("orcamentoId");
   const orcamentoIgnorado = watch("orcamentoIgnorado");
+  const orcamentoRateio = watch("orcamentoRateio") ?? SEM_RATEIO;
   const categoriaId = watch("categoriaId");
   const tagIds = watch("tagIds");
   const observacao = watch("observacao");
@@ -413,19 +454,87 @@ export function TransactionFormDialog({
       ? datasDaFatura(effectiveInvoiceKey, selectedCard)
       : null;
   const fixedSeries = repeticao === "fixa";
-  const selectedBudgetOption = orcamentoId
-    ? (budgetOptions.find((budget) => budget.id === orcamentoId) ?? null)
-    : budgetHint
-      ? (budgetOptions.find((budget) => budget.id === budgetHint.budgetId) ??
-        null)
-      : null;
-  const selectedBudgetName = selectedBudgetOption?.nome ?? budgetHint?.nome ?? null;
-  const selectedBudgetRestante =
-    selectedBudgetOption?.restante ?? budgetHint?.restante ?? null;
-  const selectedBudgetRestanteApos =
-    selectedBudgetRestante !== null
-      ? Math.max(0, selectedBudgetRestante - valor)
-      : null;
+  const temRateio = orcamentoRateio.length > 0;
+  const totalDoRateio = orcamentoRateio.reduce(
+    (total, parte) => total + parte.valor,
+    0,
+  );
+  const restanteSemOrcamento = Math.max(0, valor - totalDoRateio);
+  /**
+   * Orçamento sugerido pela categoria (do hint), mesmo quando o ciclo escolhido
+   * não o lista — o card principal e o "Dividir" usam essa sugestão.
+   */
+  const sugeridoOption: BudgetOption | null = budgetHint
+    ? (budgetOptions.find((budget) => budget.id === budgetHint.budgetId) ??
+      toOption({
+        id: budgetHint.budgetId,
+        nome: budgetHint.nome,
+        cor: "#34d399",
+        icone: "Target",
+        dataInicio: "",
+        dataFim: null,
+        restante: budgetHint.restante,
+      }))
+    : null;
+  /** Um ciclo com orçamento, para o estado vazio oferecer a ação. */
+  const cicloComOrcamento: number | null =
+    [-1, 0, 1].find(
+      (opcao) =>
+        opcao !== orcamentoDeslocamento &&
+        cicloTemOrcamento(ciclosDisponiveis, opcao),
+    ) ?? null;
+  const rotuloCicloComOrcamento =
+    cicloComOrcamento === 1
+      ? "Usar próximo ciclo"
+      : cicloComOrcamento === -1
+        ? "Usar ciclo anterior"
+        : null;
+  /**
+   * Opções do rateio: os orçamentos válidos para a data/cartão, os que já estão
+   * no rateio e, se nada casar (compra antiga, origem diferente), todos os
+   * ativos. Rateio explícito não deve ficar impossível por falta de "ciclo".
+   */
+  const rateioOptions = useMemo(() => {
+    const byId = new Map(
+      budgetOptions.map((option) => [option.id, option]),
+    );
+    for (const parte of orcamentoRateio) {
+      if (byId.has(parte.budgetId)) continue;
+      const budget = formData.budgets.find(
+        (option) => option.id === parte.budgetId,
+      );
+      if (budget) byId.set(budget.id, toOption(budget));
+    }
+    if (byId.size === 0) {
+      for (const budget of formData.budgets) {
+        byId.set(budget.id, toOption(budget));
+      }
+    }
+    return [...byId.values()];
+  }, [budgetOptions, formData.budgets, orcamentoRateio]);
+
+  const partesValidas =
+    orcamentoRateio.every(
+      (parte) =>
+        Boolean(rateioOptions.find((budget) => budget.id === parte.budgetId)) &&
+        Number.isInteger(parte.valor) &&
+        parte.valor > 0,
+    ) &&
+    new Set(orcamentoRateio.map((parte) => parte.budgetId)).size ===
+      orcamentoRateio.length;
+  /**
+   * Erro visível do rateio. O `refine` do schema bloqueia o envio, mas o campo
+   * não tem input registrado: sem isto o Salvar simplesmente não responderia.
+   */
+  const rateioError = !temRateio
+    ? null
+    : totalDoRateio > valor
+      ? `O rateio passa do valor em ${formatCurrency(totalDoRateio - valor)}.`
+      : !partesValidas
+        ? orcamentoRateio.some((parte) => parte.valor <= 0)
+          ? "Cada parte precisa ter valor maior que zero."
+          : "Escolha um orçamento diferente para cada parte."
+        : null;
   const invoiceOptions = useMemo(() => {
     if (!cardInvoiceKey) return [] as string[];
     const purchaseMonth = data.slice(0, 7);
@@ -469,6 +578,9 @@ export function TransactionFormDialog({
   useEffect(() => {
     if (!open) return;
     skipConfirmRef.current = false;
+    rateioTocadoRef.current = false;
+    padraoAplicadoRef.current = false;
+    setSemOrcamentoExplicito(false);
     setServerError(null);
     setActiveChip(null);
     setConfirmCloseOpen(false);
@@ -503,25 +615,96 @@ export function TransactionFormDialog({
     if (!open) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void listBudgetOptionsAction({ data, cartaoId: cartaoId ?? null })
-        .then((options) => {
-          if (!cancelled) setBudgetOptions(options);
+      void listBudgetChoicesAction({
+        data,
+        cartaoId: cartaoId ?? null,
+        orcamentoDeslocamento,
+      })
+        .then((result) => {
+          if (cancelled) return;
+          setBudgetOptions(result.options);
+          setCiclos(result.ciclos);
+          setCiclosDisponiveis(
+            result.disponiveisPorCiclo as CiclosDisponiveis,
+          );
         })
         .catch(() => {
-          if (!cancelled) setBudgetOptions([]);
+          if (!cancelled) {
+            setBudgetOptions([]);
+            setCiclos([]);
+            setCiclosDisponiveis({});
+          }
         });
     }, 200);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, data, cartaoId]);
+  }, [open, data, cartaoId, orcamentoDeslocamento]);
+
+  /**
+   * Sem orçamento no ciclo da data: o lançamento começa sem orçamento (não há
+   * o que consumir), mas isso é um estado derivado — se outro ciclo tem
+   * orçamento, a UI oferece a ação. Só vale para o carregamento inicial.
+   */
+  const padraoAplicadoRef = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    if (Object.keys(ciclosDisponiveis).length === 0) return;
+    if (padraoAplicadoRef.current) return;
+    padraoAplicadoRef.current = true;
+    if (!deveComecarSemOrcamento(ciclosDisponiveis)) return;
+    if (orcamentoIgnorado || orcamentoId || orcamentoRateio.length > 0) return;
+    setValue("orcamentoIgnorado", true, { shouldDirty: false });
+  }, [
+    open,
+    ciclosDisponiveis,
+    orcamentoIgnorado,
+    orcamentoId,
+    orcamentoRateio,
+    setValue,
+  ]);
+
+  /**
+   * Quando o ciclo escolhido esvazia (mudou data, origem ou cartão), volta ao
+   * ciclo da data em vez de manter uma escolha que não consumiria nada.
+   */
+  useEffect(() => {
+    if (!open) return;
+    if (Object.keys(ciclosDisponiveis).length === 0) return;
+    const proximo = ajustarDeslocamento(
+      ciclosDisponiveis,
+      orcamentoDeslocamento,
+    );
+    if (proximo === null) return;
+    setValue("orcamentoDeslocamento", proximo, { shouldValidate: true });
+  }, [open, ciclosDisponiveis, orcamentoDeslocamento, setValue]);
 
   const categoryOptions = formData.categories.filter(
     (category) =>
       category.tipo === tipo &&
       (!category.deletedAt || category.id === categoriaId),
   );
+
+  /**
+   * Uma única parte cobre o lançamento inteiro: enquanto ela estiver zerada
+   * (usuário clicou em "Dividir" antes de digitar), acompanha o valor digitado.
+   * Um rateio já preenchido — inclusive parcial salvo — nunca é sobrescrito.
+   */
+  useEffect(() => {
+    if (!open) return;
+    if (rateioTocadoRef.current) return;
+    if (orcamentoRateio.length !== 1) return;
+    const [parte] = orcamentoRateio;
+    if (!parte || !parte.budgetId) return;
+    if (parte.valor !== 0) return;
+    if (valor <= 0) return;
+    setValue(
+      "orcamentoRateio",
+      [{ budgetId: parte.budgetId, valor }],
+      { shouldValidate: true },
+    );
+  }, [open, valor, orcamentoRateio, setValue]);
 
   const suggestions = useMemo(() => {
     const query = descricao.trim().toLowerCase();
@@ -946,8 +1129,12 @@ export function TransactionFormDialog({
     setCalculatorOpen(!calculatorOpen);
   }
 
-  const onSubmit = handleSubmit((values) => persist(values, false));
-  const onSubmitAndNew = handleSubmit((values) => persist(values, true));
+  const onSubmit = handleSubmit((values) =>
+    persist({ ...values, orcamentoRateio }, false),
+  );
+  const onSubmitAndNew = handleSubmit((values) =>
+    persist({ ...values, orcamentoRateio }, true),
+  );
 
   function handleOpenChange(next: boolean) {
     if (next) {
@@ -1836,15 +2023,30 @@ export function TransactionFormDialog({
                 <AdvancedChip
                   icon={Target}
                   label={
-                    orcamentoDeslocamento !== 0 && budgetHint
-                      ? `Orçamento de ${formatMonthTitle(budgetHint.ciclo)}`
-                      : "Orçamento"
+                    temRateio
+                      ? `Dividido · ${orcamentoRateio.length}`
+                      : orcamentoIgnorado
+                        ? "Sem orçamento"
+                        : orcamentoDeslocamento === 1 && budgetHint
+                          ? "Próximo ciclo"
+                          : orcamentoDeslocamento === -1 && budgetHint
+                            ? "Ciclo anterior"
+                            : "Orçamento"
                   }
-                  active={orcamentoDeslocamento !== 0}
+                  active={
+                    temRateio ||
+                    orcamentoIgnorado ||
+                    orcamentoDeslocamento !== 0
+                  }
                   open={activeChip === "orcamento"}
                   onClick={() => toggleChip("orcamento")}
-                  dot={orcamentoDeslocamento !== 0}
-                  title="Em qual ciclo este lançamento consome o orçamento"
+                  dot={
+                    temRateio ||
+                    orcamentoIgnorado ||
+                    (orcamentoDeslocamento !== 0 &&
+                      cicloTemOrcamento(ciclosDisponiveis, 0))
+                  }
+                  title="Ciclo e orçamento desta compra"
                 />
                 <AdvancedChip
                   icon={StickyNote}
@@ -1873,166 +2075,85 @@ export function TransactionFormDialog({
 
               <div className="col-span-2 sm:col-span-6">
                 <Accordion open={activeChip === "orcamento"}>
-                  <div className="space-y-2">
-                    <FieldLabel>Orçamento</FieldLabel>
-                    {!orcamentoIgnorado && selectedBudgetName && (
-                      <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                        <span>
-                          {orcamentoId
-                            ? "Selecionado"
-                            : "Selecionado automaticamente"}
-                          :
-                        </span>
-                        {selectedBudgetOption && (
-                          <EntityTile
-                            kind="orcamento"
-                            entity={{
-                              id: selectedBudgetOption.id,
-                              nome: selectedBudgetOption.nome,
-                              cor: selectedBudgetOption.cor,
-                              icone: selectedBudgetOption.icone,
-                            }}
-                            size="sm"
-                            className="h-5 w-5"
-                          />
-                        )}
-                        <span className="font-medium text-foreground">
-                          {selectedBudgetName}
-                        </span>
-                        {selectedBudgetRestanteApos !== null && (
-                          <span className="text-muted-foreground">
-                            · restará{" "}
-                            {formatCurrency(selectedBudgetRestanteApos)}
-                          </span>
-                        )}
-                      </p>
-                    )}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setValue("orcamentoIgnorado", false, {
-                            shouldDirty: true,
-                          });
-                          setValue("orcamentoId", null, { shouldDirty: true });
-                        }}
-                        className={cn(
-                          "rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors",
-                          !orcamentoIgnorado && !orcamentoId
-                            ? "border-primary/50 bg-primary/10 text-primary"
-                            : "border-border text-muted-foreground hover:bg-accent",
-                        )}
-                      >
-                        Automático pela categoria
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setValue("orcamentoIgnorado", true, {
-                            shouldDirty: true,
-                          });
-                          setValue("orcamentoId", null, { shouldDirty: true });
-                        }}
-                        className={cn(
-                          "rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors",
-                          orcamentoIgnorado
-                            ? "border-primary/50 bg-primary/10 text-primary"
-                            : "border-border text-muted-foreground hover:bg-accent",
-                        )}
-                      >
-                        Nenhum orçamento
-                      </button>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {budgetOptions.map((budget) => {
-                        const selected =
-                          !orcamentoIgnorado && orcamentoId === budget.id;
-                        return (
-                          <button
-                            key={budget.id}
-                            type="button"
-                            onClick={() => {
-                              setValue("orcamentoIgnorado", false, {
-                                shouldDirty: true,
-                              });
-                              setValue("orcamentoId", budget.id, {
-                                shouldDirty: true,
-                              });
-                            }}
-                            className={cn(
-                              "flex items-center gap-2 rounded-lg border p-2 text-left transition-colors",
-                              selected
-                                ? "border-primary/50 bg-primary/10"
-                                : "border-border hover:bg-accent",
-                            )}
-                          >
-                            <EntityTile
-                              kind="orcamento"
-                              entity={{
-                                id: budget.id,
-                                nome: budget.nome,
-                                cor: budget.cor,
-                                icone: budget.icone,
-                              }}
-                              size="sm"
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-medium">
-                                {budget.nome}
-                              </span>
-                              <span className="block text-xs text-muted-foreground">
-                                {budget.restante !== null
-                                  ? `Disponível ${formatCurrency(budget.restante)}`
-                                  : "Sem ciclo atual"}
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Sobrepõe a categoria. Em compras parceladas, vale para
-                      todas as parcelas.
-                    </p>
-                    <FieldLabel>Orçamento de</FieldLabel>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          { value: -1, label: "Ciclo anterior" },
-                          { value: 0, label: "Neste ciclo" },
-                          { value: 1, label: "Próximo ciclo" },
-                        ] as const
-                      ).map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() =>
-                            setValue("orcamentoDeslocamento", option.value, {
-                              shouldValidate: true,
+                  <BudgetPicker
+                    ciclos={ciclos}
+                    deslocamento={orcamentoDeslocamento}
+                    onDeslocamento={(deslocamento) => {
+                      setValue("orcamentoIgnorado", false, {
+                        shouldDirty: true,
+                      });
+                      setValue("orcamentoDeslocamento", deslocamento, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                    }}
+                    options={budgetOptions.length > 0 ? budgetOptions : rateioOptions}
+                    escolhidoId={orcamentoId ?? null}
+                    onEscolher={(budgetId) => {
+                      setValue("orcamentoIgnorado", false, {
+                        shouldDirty: true,
+                      });
+                      setValue("orcamentoId", budgetId, {
+                        shouldDirty: true,
+                      });
+                      setValue("orcamentoRateio", [], {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                    sugerido={sugeridoOption}
+                    semOrcamento={Boolean(orcamentoIgnorado)}
+                    semOrcamentoExplicito={semOrcamentoExplicito}
+                    onSemOrcamento={(ativo) => {
+                      setSemOrcamentoExplicito(ativo);
+                      setValue("orcamentoIgnorado", ativo, {
+                        shouldDirty: true,
+                      });
+                      if (ativo) {
+                        setValue("orcamentoId", null, { shouldDirty: true });
+                        setValue("orcamentoRateio", [], {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }
+                    }}
+                    rateio={orcamentoRateio}
+                    onRateio={(proximo) => {
+                      rateioTocadoRef.current = true;
+                      setValue("orcamentoIgnorado", false, {
+                        shouldDirty: true,
+                      });
+                      setValue("orcamentoId", null, { shouldDirty: true });
+                      setValue("orcamentoRateio", proximo, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                    rateioError={rateioError}
+                    valor={valor}
+                    totalDoRateio={totalDoRateio}
+                    restanteSemOrcamento={restanteSemOrcamento}
+                    parcelada={repeticao === "parcelada"}
+                    vazio={
+                      !temRateio && !sugeridoOption && budgetOptions.length === 0
+                    }
+                    onUsarOutroCiclo={
+                      cicloComOrcamento !== null
+                        ? () => {
+                            setSemOrcamentoExplicito(false);
+                            setValue("orcamentoIgnorado", false, {
                               shouldDirty: true,
-                            })
+                            });
+                            setValue(
+                              "orcamentoDeslocamento",
+                              cicloComOrcamento,
+                              { shouldValidate: true, shouldDirty: true },
+                            );
                           }
-                          className={cn(
-                            "min-h-11 rounded-md border px-2 text-xs font-medium transition-colors",
-                            orcamentoDeslocamento === option.value
-                              ? "border-primary/50 bg-primary/10 text-primary"
-                              : "border-border text-muted-foreground hover:bg-accent",
-                          )}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {budgetHint
-                        ? `Consome o ciclo de ${formatMonthTitle(budgetHint.ciclo)}.${
-                            budgetHint.viaFatura
-                              ? ` Compra no cartão entra na fatura que vence em ${formatDate(budgetHint.viaFatura).slice(0, 5)}.`
-                              : ""
-                          }`
-                        : "Nenhum orçamento cobre esta categoria e data."}
-                    </p>
-                  </div>
+                        : null
+                    }
+                    acaoOutroCiclo={rotuloCicloComOrcamento}
+                  />
                 </Accordion>
               </div>
 

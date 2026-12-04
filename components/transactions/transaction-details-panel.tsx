@@ -281,34 +281,66 @@ export function TransactionDetailsPanel({
                 </div>
               )}
 
-              {!isTransfer && detail.orcamentoCiclo && (
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-muted-foreground">Orçamento</dt>
-                  <dd className="flex min-w-0 items-center justify-end gap-1.5 text-right">
-                    <EntityTile
-                      kind="orcamento"
-                      entity={{
-                        id: detail.orcamentoNome,
-                        nome: detail.orcamentoNome,
-                        cor: detail.orcamentoCor,
-                        icone: detail.orcamentoIcone,
-                      }}
-                      size="xs"
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate">
-                        {detail.orcamentoNome ?? "Orçamento"} ·{" "}
-                        {formatMonthShort(detail.orcamentoCiclo)}
-                      </span>
-                      {detail.orcamentoViaFatura && (
-                        <span className="block text-xs text-muted-foreground">
-                          via fatura de{" "}
-                          {formatDate(detail.orcamentoViaFatura).slice(0, 5)}
+              {!isTransfer && detail.orcamentos.length > 1 ? (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="pt-1 text-muted-foreground">Orçamentos</dt>
+                  <dd className="min-w-0 space-y-1 text-right">
+                    {detail.orcamentos.map((orcamento) => (
+                      <span
+                        key={orcamento.budgetId}
+                        className="flex items-center justify-end gap-1.5"
+                      >
+                        <EntityTile
+                          kind="orcamento"
+                          entity={{
+                            id: orcamento.budgetId,
+                            nome: orcamento.nome,
+                            cor: orcamento.cor,
+                            icone: orcamento.icone,
+                          }}
+                          size="xs"
+                        />
+                        <span className="min-w-0 truncate">
+                          {orcamento.nome}
                         </span>
-                      )}
-                    </span>
+                        <span className="tabular shrink-0 text-xs text-muted-foreground">
+                          {formatCurrency(orcamento.valor)}
+                        </span>
+                      </span>
+                    ))}
                   </dd>
                 </div>
+              ) : (
+                !isTransfer &&
+                detail.orcamentoCiclo && (
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-muted-foreground">Orçamento</dt>
+                    <dd className="flex min-w-0 items-center justify-end gap-1.5 text-right">
+                      <EntityTile
+                        kind="orcamento"
+                        entity={{
+                          id: detail.orcamentoNome,
+                          nome: detail.orcamentoNome,
+                          cor: detail.orcamentoCor,
+                          icone: detail.orcamentoIcone,
+                        }}
+                        size="xs"
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate">
+                          {detail.orcamentoNome ?? "Orçamento"} ·{" "}
+                          {formatMonthShort(detail.orcamentoCiclo)}
+                        </span>
+                        {detail.orcamentoViaFatura && (
+                          <span className="block text-xs text-muted-foreground">
+                            via fatura de{" "}
+                            {formatDate(detail.orcamentoViaFatura).slice(0, 5)}
+                          </span>
+                        )}
+                      </span>
+                    </dd>
+                  </div>
+                )
               )}
 
               <div className="flex items-center justify-between gap-4">

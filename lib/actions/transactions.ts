@@ -8,6 +8,7 @@ import { addDaysISO, addMonths, isValidMonthKey, todayISO } from "@/lib/dates";
 import { scopedDb } from "@/lib/db/scoped";
 import {
   accounts,
+  budgets,
   categories,
   creditCards,
   recurrences,
@@ -23,6 +24,7 @@ import { getBudgetNoticeForTransactions } from "@/lib/db/queries/budgets";
 import { ensureRecurrencesForMonth } from "@/lib/db/queries/transactions";
 import { invalidateForecastCache } from "@/lib/db/queries/forecast";
 import { idsForCategoryChange } from "@/lib/finance/batch";
+import { redistribuirRateio } from "@/lib/finance/budget-split";
 import { resolveCategoryId } from "@/lib/finance/categories";
 import { buildInstallmentPlan } from "@/lib/finance/installments";
 import { addMonthsClamped } from "@/lib/finance/date-math";
@@ -206,6 +208,23 @@ type AllowedReferences = {
   categoriaId?: string | null;
 };
 
+/** Orçamentos citados no rateio precisam existir no mesmo workspace. */
+function validateRateioBudgets(
+  workspaceId: string,
+  rateio: { budgetId: string; valor: number }[] | undefined,
+): string | null {
+  if (!rateio || rateio.length === 0) return null;
+  const { db, ws } = scopedDb(workspaceId);
+  const ids = [...new Set(rateio.map((item) => item.budgetId))];
+  const found = db
+    .select({ id: budgets.id })
+    .from(budgets)
+    .where(and(ws(budgets.workspaceId), inArray(budgets.id, ids)))
+    .all();
+  if (found.length !== ids.length) return "Um dos orçamentos do rateio não existe mais.";
+  return null;
+}
+
 function validateReferences(
   workspaceId: string,
   data: Pick<
@@ -374,6 +393,9 @@ export async function createTransactionAction(
   });
   if (referenceError) return fail(referenceError);
 
+  const rateioError = validateRateioBudgets(workspaceId, data.orcamentoRateio);
+  if (rateioError) return fail(rateioError);
+
   const id = crypto.randomUUID();
   const observacao = normalizeObservation(data.observacao);
   const isCard = Boolean(data.cartaoId) && data.tipo !== "transferencia";
@@ -384,12 +406,23 @@ export async function createTransactionAction(
     data.tipo === "transferencia" ? data.contaDestinoId : null;
   const orcamentoDeslocamento = data.orcamentoDeslocamento ?? 0;
   const card = isCard && cartaoId ? getCardById(workspaceId, cartaoId) : null;
+  // Rateio não convive com "ignorar orçamento"; a validação já barra, mas a
+  // normalização aqui garante um só estado gravado.
+  const orcamentoRateio = data.orcamentoIgnorado
+    ? []
+    : (data.orcamentoRateio ?? []);
   const cardSnapshot = {
     cartaoFechamento: card?.diaFechamento ?? null,
     cartaoVencimento: card?.diaVencimento ?? null,
     cartaoFechamentoCompra: card?.fechamentoCompra ?? null,
-    orcamentoId: data.orcamentoIgnorado ? null : (data.orcamentoId ?? null),
+    orcamentoId:
+      orcamentoRateio.length > 0
+        ? null
+        : data.orcamentoIgnorado
+          ? null
+          : (data.orcamentoId ?? null),
     orcamentoIgnorado: data.orcamentoIgnorado ?? false,
+    orcamentoRateio,
   };
 
   try {
@@ -457,6 +490,12 @@ export async function createTransactionAction(
         });
 
         for (const item of plan) {
+          // Cada parcela recebe a mesma proporção do rateio original.
+          const rateioDaParcela = redistribuirRateio(
+            orcamentoRateio,
+            data.valor,
+            item.valor,
+          );
           const installmentId = crypto.randomUUID();
           tx.insert(transactions)
             .values({
@@ -481,6 +520,7 @@ export async function createTransactionAction(
                   ? addMonths(data.faturaChaveOverride, item.numero - 1)
                   : null,
               ...cardSnapshot,
+              orcamentoRateio: rateioDaParcela,
             })
             .run();
 
@@ -591,7 +631,10 @@ export async function updateTransactionAction(
     (data.orcamentoIgnorado !== undefined &&
       data.orcamentoIgnorado !== existing.orcamentoIgnorado) ||
     (data.orcamentoId !== undefined &&
-      (data.orcamentoId ?? null) !== existing.orcamentoId);
+      (data.orcamentoId ?? null) !== existing.orcamentoId) ||
+    (data.orcamentoRateio !== undefined &&
+      JSON.stringify(data.orcamentoRateio) !==
+        JSON.stringify(existing.orcamentoRateio ?? []));
   const dateChanged = data.data !== existing.data;
   const invoiceChanged =
     data.faturaChaveOverride !== undefined &&
@@ -648,6 +691,11 @@ export async function updateTransactionAction(
     },
   );
   if (referenceError) return fail(referenceError);
+  const rateioError = validateRateioBudgets(
+    workspaceId,
+    data.orcamentoRateio,
+  );
+  if (rateioError) return fail(rateioError);
 
   const observacao = normalizeObservation(data.observacao);
   const isCard = Boolean(data.cartaoId) && data.tipo !== "transferencia";
@@ -658,19 +706,30 @@ export async function updateTransactionAction(
     data.tipo === "transferencia" ? data.contaDestinoId : null;
   const orcamentoDeslocamento = data.orcamentoDeslocamento ?? 0;
   const card = isCard && cartaoId ? getCardById(workspaceId, cartaoId) : null;
+  const orcamentoIgnorado =
+    data.orcamentoIgnorado !== undefined
+      ? data.orcamentoIgnorado
+      : existing.orcamentoIgnorado;
+  // Rateio vazio continua vazio: "sem rateio" é um estado explícito que volta
+  // a consumir pelo orçamento manual/categoria.
+  const orcamentoRateio = orcamentoIgnorado
+    ? []
+    : data.orcamentoRateio !== undefined
+      ? data.orcamentoRateio
+      : (existing.orcamentoRateio ?? []);
   const cardSnapshot = {
     cartaoFechamento: card?.diaFechamento ?? null,
     cartaoVencimento: card?.diaVencimento ?? null,
     cartaoFechamentoCompra: card?.fechamentoCompra ?? null,
-    orcamentoId: data.orcamentoIgnorado
+    orcamentoId: orcamentoIgnorado
       ? null
-      : data.orcamentoId !== undefined
-        ? data.orcamentoId
-        : existing.orcamentoId,
-    orcamentoIgnorado:
-      data.orcamentoIgnorado !== undefined
-        ? data.orcamentoIgnorado
-        : existing.orcamentoIgnorado,
+      : orcamentoRateio.length > 0
+        ? null
+        : data.orcamentoId !== undefined
+          ? data.orcamentoId
+          : existing.orcamentoId,
+    orcamentoIgnorado,
+    orcamentoRateio,
   };
   const overrideValue = isCard
     ? data.faturaChaveOverride !== undefined
@@ -1124,6 +1183,11 @@ export async function updateTransactionAction(
             parcelaAtual: first.numero,
             parcelaTotal: plan.length,
             faturaChaveOverride: overrideValue,
+            orcamentoRateio: redistribuirRateio(
+              orcamentoRateio,
+              data.valor,
+              first.valor,
+            ),
           })
           .where(eq(transactions.id, data.id))
           .run();
@@ -1153,6 +1217,11 @@ export async function updateTransactionAction(
                 ? addMonths(overrideValue, item.numero - 1)
                 : null,
               ...cardSnapshot,
+              orcamentoRateio: redistribuirRateio(
+                orcamentoRateio,
+                data.valor,
+                item.valor,
+              ),
             })
             .run();
           insertTags(tx, workspaceId, installmentId, data.tagIds);
@@ -1414,6 +1483,11 @@ export async function updateTransactionAction(
         const overridesById = new Map<string, string | null>([
           [data.id, existing.faturaChaveOverride],
         ]);
+        // Valor de cada parcela: o rateio é distribuído por parcela, não
+        // copiado inteiro (as parcelas têm valores diferentes).
+        const valoresById = new Map<string, number>([
+          [data.id, data.valor],
+        ]);
 
         if (data.scope !== "single" || budgetChanged) {
           const rows = tx
@@ -1421,6 +1495,7 @@ export async function updateTransactionAction(
               id: transactions.id,
               parcelaAtual: transactions.parcelaAtual,
               data: transactions.data,
+              valor: transactions.valor,
               faturaChaveOverride: transactions.faturaChaveOverride,
             })
             .from(transactions)
@@ -1436,6 +1511,10 @@ export async function updateTransactionAction(
           for (const row of rows) {
             datesById.set(row.id, row.data);
             overridesById.set(row.id, row.faturaChaveOverride);
+            valoresById.set(
+              row.id,
+              row.id === data.id ? data.valor : row.valor,
+            );
           }
 
           ids = selectInstallmentTransactions(
@@ -1462,6 +1541,26 @@ export async function updateTransactionAction(
               ),
             )
             .run();
+
+          if (orcamentoRateio.length > 0) {
+            for (const transactionId of ids) {
+              tx.update(transactions)
+                .set({
+                  orcamentoRateio: redistribuirRateio(
+                    orcamentoRateio,
+                    data.valor,
+                    valoresById.get(transactionId) ?? existing.valor,
+                  ),
+                })
+                .where(
+                  and(
+                    eq(transactions.id, transactionId),
+                    eq(transactions.workspaceId, workspaceId),
+                  ),
+                )
+                .run();
+            }
+          }
 
           if (data.data !== existing.data) {
             const delta = monthDeltaBetween(existing.data, data.data);
@@ -1871,6 +1970,9 @@ export async function duplicateTransactionAction(
         parcelaAtual: null,
         parcelaTotal: null,
         orcamentoDeslocamento: existing.orcamentoDeslocamento,
+        orcamentoId: existing.orcamentoId,
+        orcamentoIgnorado: existing.orcamentoIgnorado,
+        orcamentoRateio: existing.orcamentoRateio ?? [],
         cartaoFechamento: existing.cartaoFechamento,
         cartaoVencimento: existing.cartaoVencimento,
         cartaoFechamentoCompra: existing.cartaoFechamentoCompra,
@@ -1897,6 +1999,9 @@ export async function duplicateTransactionAction(
               data: existing.data,
               cartaoId: existing.cartaoId ?? null,
               orcamentoDeslocamento: existing.orcamentoDeslocamento,
+              orcamentoId: existing.orcamentoId,
+              orcamentoIgnorado: existing.orcamentoIgnorado,
+              orcamentoRateio: existing.orcamentoRateio ?? [],
               cartaoFechamento: existing.cartaoFechamento,
               cartaoVencimento: existing.cartaoVencimento,
               cartaoFechamentoCompra: existing.cartaoFechamentoCompra,
