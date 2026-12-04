@@ -1386,7 +1386,7 @@ export function TransactionFormDialog({
                 <div
                   role="tablist"
                   aria-label="Tipo de lançamento"
-                  className="order-3 flex w-full gap-0.5 rounded-xl bg-black/10 p-0.5 sm:order-2 sm:w-auto"
+                  className="order-3 flex w-full gap-0.5 rounded-xl bg-black/10 p-0.5 sm:order-2 sm:mr-12 sm:ml-auto sm:w-auto"
                 >
                   {(
                     ["despesa", "receita", "transferencia"] as TransactionType[]
@@ -1425,7 +1425,7 @@ export function TransactionFormDialog({
                 type="button"
                 onClick={() => handleOpenChange(false)}
                 aria-label="Fechar"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-black/10 hover:bg-black/20"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-black/10 hover:bg-black/20 sm:order-3"
               >
                 <X className="h-5 w-5" />
               </button>
