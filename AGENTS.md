@@ -138,6 +138,29 @@ O dono usa \*\*regime de caixa com saldo projetado\*\*: o que conta é o dia em 
 
 \- Mobile: sem botão flutuante extra além do "+" da barra inferior; lista plana (linha ≤ 76px, sem card dentro de card); formulários em `100dvh`; sem blur/glow pesado.
 
+## NÃO SE REPITA (UI, texto e código)
+Princípio: **cada informação aparece UMA vez por tela, no lugar mais natural.** Antes de adicionar texto, chip, badge, botão ou cartão, verifique se o usuário já vê isso na tela. Se já vê, não adicione.
+
+**Na interface**
+1. **O que já está no título, no seletor ativo ou na navegação não se repete** em chip, badge, subtítulo, tooltip ou placeholder. Exemplo proibido: seletor "Dezembro 2026" + chip "Ciclo de Dezembro 2026". Se o chip trouxer dado NOVO (ex.: o período "10/12 a 09/01"), mostre só esse dado.
+2. **Subtítulo**: no máximo uma frase, e só quando explica algo que o título não diz. Nunca reescreve o título nem o descreve de novo. O estado vazio não repete o subtítulo.
+3. **A mesma ação não aparece duas vezes ao mesmo tempo.** Em estado vazio, o botão fica só no estado vazio e o do cabeçalho some. Com dados, fica só no cabeçalho.
+4. **Resumos e totais só existem quando carregam informação.** Sem dados, não mostre faixa de totais com zeros. O mesmo número não aparece em dois cartões, nem num cartão e na lista com o mesmo rótulo.
+5. **Rótulo, ícone e texto:** não repita a mesma palavra em rótulo + valor + tooltip + placeholder. Ícone com texto visível não leva tooltip repetindo o texto (aria-label só em botão apenas de ícone). Símbolo e unidade uma vez (ex.: "R$" no campo e no placeholder).
+6. **Contêineres:** não envolva um bloco em outro com a mesma função (card dentro de card, borda tracejada dentro de card, moldura dupla). Um nível de superfície por região.
+7. **Mensagens:** o mesmo erro não aparece no campo, no topo e em toast ao mesmo tempo. Toast de sucesso só quando a mudança NÃO está visível na tela. Texto de ajuda só onde há dúvida real.
+8. **Valor zero ou vazio** não ganha cor semântica nem destaque (neutro).
+
+**No código e na documentação**
+9. Comentário não repete o que o código já diz; explique o porquê, não o quê.
+10. Texto de UI ou constante repetido em 3 ou mais lugares vira constante ou helper único (já existe uma regra para lógica financeira; vale igual para textos, formatos e mapeamentos).
+11. Cada fato mora em UM documento (README ou `docs/`); os outros apontam para ele. Não copie a mesma tabela ou explicação em dois arquivos.
+12. Testes: sem asserts idênticos repetidos em vários testes; extraia fixture ou helper.
+
+**Exceções legítimas** (não são repetição): aria-label de botão só de ícone; a mesma informação em contextos que o usuário não vê ao mesmo tempo (linha da lista e painel de detalhe); nome do item numa confirmação destrutiva ("Excluir X?"); cabeçalhos repetidos em exportações.
+
+**Como verificar (obrigatório em toda tarefa que mude tela ou texto):** leia a tela renderizada de cima para baixo e, para cada texto, chip, botão e número, pergunte "o usuário já vê isso?". No relatório final inclua a linha **"Redundâncias: removidas (quais) / mantidas (quais e por quê)"**. Mudança de tela só está pronta com essa linha.
+
 
 
 \## 7. PROIBIDO (resumo)
