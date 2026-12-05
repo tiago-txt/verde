@@ -16,10 +16,13 @@ import {
   accounts,
   ACCOUNT_TYPES,
   budgetCategories,
+  budgetCycleClosures,
   budgetCycleExceptions,
   budgetOverrides,
   budgets,
   budgetVersions,
+  BUDGET_SOBRA_POLICIES,
+  BUDGET_VALUE_BASES,
   CARD_BRANDS,
   CARD_CLOSING_BEHAVIORS,
   categories,
@@ -33,6 +36,7 @@ import {
   transactionTags,
   transactions,
   TRANSACTION_TYPES,
+  type BudgetVersionData,
   type RecurrenceTemplate,
 } from "@/lib/db/schema";
 import { seedWorkspaceDefaults } from "@/lib/db/seed-workspace";
@@ -169,6 +173,86 @@ function uniqueName(base: string, used: Set<string>): string {
   }
   used.add(candidate.toLowerCase());
   return candidate;
+}
+
+/**
+ * Reaproveita o cadastro existente pelo nome (ignorando caixa) em vez de criar
+ * "Nome (2)". O vínculo do backup passa a apontar para o registro atual.
+ */
+function idByName(
+  rows: { id: string; nome: string }[],
+  nome: string,
+): string | undefined {
+  const key = normalizeName(nome);
+  return rows.find((row) => normalizeName(row.nome) === key)?.id;
+}
+
+/**
+ * Remapeia os vínculos de uma configuração de orçamento (vigência ou exceção)
+ * para os IDs novos do workspace.
+ */
+function remapVersionData(
+  value: unknown,
+  maps: {
+    accountMap: Map<string, string>;
+    cardMap: Map<string, string>;
+    categoryMap: Map<string, string>;
+  },
+): Partial<BudgetVersionData> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const dados = value as Record<string, unknown>;
+  const remapId = (raw: unknown, map: Map<string, string>) => {
+    const id = text(raw);
+    return id ? (map.get(id) ?? null) : null;
+  };
+  const categoriaIds = Array.isArray(dados.categoriaIds)
+    ? dados.categoriaIds
+        .map((id) => maps.categoryMap.get(text(id)))
+        .filter((id): id is string => Boolean(id))
+    : undefined;
+
+  return {
+    ...(typeof dados.nome === "string" ? { nome: dados.nome } : {}),
+    ...(typeof dados.valorPadrao === "number"
+      ? { valorPadrao: Math.max(0, dados.valorPadrao) }
+      : {}),
+    ...(typeof dados.diaFechamento === "number"
+      ? { diaFechamento: Math.min(31, Math.max(1, dados.diaFechamento)) }
+      : {}),
+    ...(typeof dados.periodicidadeMeses === "number"
+      ? { periodicidadeMeses: Math.min(12, Math.max(1, dados.periodicidadeMeses)) }
+      : {}),
+    ...(typeof dados.baseValorPeriodo === "string"
+      ? {
+          baseValorPeriodo: pick(
+            BUDGET_VALUE_BASES,
+            dados.baseValorPeriodo,
+            "total",
+          ),
+        }
+      : {}),
+    ...(typeof dados.antecedenciaCiclos === "number"
+      ? { antecedenciaCiclos: dados.antecedenciaCiclos === 1 ? 1 : 0 }
+      : {}),
+    ...(typeof dados.origens === "string"
+      ? {
+          origens: pick(
+            ["todas", "cartao", "contas"] as const,
+            dados.origens,
+            "todas",
+          ),
+        }
+      : {}),
+    ...("contaId" in dados
+      ? { contaId: remapId(dados.contaId, maps.accountMap) }
+      : {}),
+    ...("cartaoId" in dados
+      ? { cartaoId: remapId(dados.cartaoId, maps.cardMap) }
+      : {}),
+    ...(typeof dados.cor === "string" ? { cor: dados.cor } : {}),
+    ...(typeof dados.icone === "string" ? { icone: dados.icone } : {}),
+    ...(categoriaIds ? { categoriaIds } : {}),
+  };
 }
 
 const MAX_JSON_BYTES = 20 * 1024 * 1024;
@@ -753,9 +837,9 @@ export async function importJsonAction(input: {
 
   try {
     db.transaction((tx) => {
-      // Contas
+      // Contas (reaproveita pelo nome; só cria quando não existe)
       const existingAccounts = tx
-        .select({ nome: accounts.nome })
+        .select({ id: accounts.id, nome: accounts.nome })
         .from(accounts)
         .where(ws(accounts.workspaceId))
         .all();
@@ -766,13 +850,20 @@ export async function importJsonAction(input: {
       for (const row of records(data.accounts)) {
         const oldId = text(row.id);
         if (!oldId) continue;
+        const nome = text(row.nome, "Conta importada");
+        const existing = idByName(existingAccounts, nome);
+        if (existing) {
+          accountMap.set(oldId, existing);
+          continue;
+        }
         const id = crypto.randomUUID();
         accountMap.set(oldId, id);
+        const nomeFinal = uniqueName(nome, usedAccountNames);
         tx.insert(accounts)
           .values({
             id,
             workspaceId,
-            nome: uniqueName(text(row.nome, "Conta importada"), usedAccountNames),
+            nome: nomeFinal,
             tipo: pick(ACCOUNT_TYPES, row.tipo, "corrente"),
             saldoInicial: numberValue(row.saldoInicial),
             cor: text(row.cor, "#34d399"),
@@ -781,12 +872,13 @@ export async function importJsonAction(input: {
             deletedAt: dateOrNull(row.deletedAt),
           })
           .run();
+        existingAccounts.push({ id, nome: nomeFinal });
         counts.accounts += 1;
       }
 
-      // Cartões (dependem das contas)
+      // Cartões (dependem das contas; também reaproveitam pelo nome)
       const existingCards = tx
-        .select({ nome: creditCards.nome })
+        .select({ id: creditCards.id, nome: creditCards.nome })
         .from(creditCards)
         .where(ws(creditCards.workspaceId))
         .all();
@@ -797,13 +889,20 @@ export async function importJsonAction(input: {
       for (const row of records(data.creditCards)) {
         const oldId = text(row.id);
         if (!oldId) continue;
+        const nome = text(row.nome, "Cartão importado");
+        const existing = idByName(existingCards, nome);
+        if (existing) {
+          cardMap.set(oldId, existing);
+          continue;
+        }
         const id = crypto.randomUUID();
         cardMap.set(oldId, id);
+        const nomeFinal = uniqueName(nome, usedCardNames);
         tx.insert(creditCards)
           .values({
             id,
             workspaceId,
-            nome: uniqueName(text(row.nome, "Cartão importado"), usedCardNames),
+            nome: nomeFinal,
             bandeira: pick(CARD_BRANDS, row.bandeira, "outra"),
             limite: numberValue(row.limite),
             diaFechamento: Math.min(
@@ -828,10 +927,12 @@ export async function importJsonAction(input: {
             deletedAt: dateOrNull(row.deletedAt),
           })
           .run();
+        existingCards.push({ id, nome: nomeFinal });
         counts.creditCards += 1;
       }
 
-      // Categorias (pais antes das filhas)
+      // Categorias (pais antes das filhas). Uma categoria do backup com o mesmo
+      // nome e tipo do cadastro atual é reutilizada, não duplicada como "(2)".
       const existingCategories = tx
         .select({
           id: categories.id,
@@ -852,6 +953,12 @@ export async function importJsonAction(input: {
       for (const row of existingCategories) {
         if (row.isSystem) systemByType.set(row.tipo, row.id);
       }
+      const categoryByName = (tipo: string, nome: string) => {
+        const key = normalizeName(nome);
+        return existingCategories.find(
+          (row) => row.tipo === tipo && normalizeName(row.nome) === key,
+        )?.id;
+      };
 
       const categoryRows = records(data.categories);
       const orderedCategories = [
@@ -868,12 +975,17 @@ export async function importJsonAction(input: {
           continue;
         }
 
+        const baseName = text(row.nome, isSystem ? "Outros" : "Categoria");
+        const existing = isSystem ? undefined : categoryByName(tipo, baseName);
+        if (existing) {
+          categoryMap.set(oldId, existing);
+          continue;
+        }
+
         const id = crypto.randomUUID();
         const usedNames = usedCategoryNames.get(tipo) ?? new Set<string>();
         usedCategoryNames.set(tipo, usedNames);
-        const nome = isSystem
-          ? text(row.nome, "Outros")
-          : uniqueName(text(row.nome, "Categoria"), usedNames);
+        const nome = isSystem ? baseName : uniqueName(baseName, usedNames);
         if (isSystem) usedNames.add(nome.toLowerCase());
         tx.insert(categories)
           .values({
@@ -888,6 +1000,7 @@ export async function importJsonAction(input: {
             deletedAt: dateOrNull(row.deletedAt),
           })
           .run();
+        existingCategories.push({ id, nome, tipo, isSystem });
         categoryMap.set(oldId, id);
         if (isSystem) systemByType.set(tipo, id);
         counts.categories += 1;
@@ -1058,12 +1171,23 @@ export async function importJsonAction(input: {
               31,
               Math.max(1, numberValue(row.diaFechamento, 1)),
             ),
+            periodicidadeMeses: Math.min(
+              12,
+              Math.max(1, numberValue(row.periodicidadeMeses, 1)),
+            ),
+            baseValorPeriodo: pick(
+              BUDGET_VALUE_BASES,
+              row.baseValorPeriodo,
+              "total",
+            ),
             antecedenciaCiclos: numberValue(row.antecedenciaCiclos) === 1 ? 1 : 0,
             origens: pick(
               ["todas", "cartao", "contas"] as const,
               row.origens,
               "todas",
             ),
+            sobraPolicy: pick(BUDGET_SOBRA_POLICIES, row.sobraPolicy, "liberar"),
+            sobraApenasAoFechar: booleanValue(row.sobraApenasAoFechar),
             contaId: accountMap.get(text(row.contaId)) ?? null,
             cartaoId: cardMap.get(text(row.cartaoId)) ?? null,
             dataInicio: text(row.dataInicio, currentMonthKey()),
@@ -1080,6 +1204,117 @@ export async function importJsonAction(input: {
           })
           .run();
         counts.budgets += 1;
+      }
+
+      // O destino da sobra aponta para outro orçamento: só pode ser remapeado
+      // depois que todos ganharam o id novo.
+      for (const row of records(data.budgets)) {
+        const budgetId = budgetMap.get(text(row.id));
+        if (!budgetId) continue;
+        const destinoId = budgetMap.get(text(row.sobraDestinoBudgetId));
+        if (!destinoId) continue;
+        tx.update(budgets)
+          .set({ sobraDestinoBudgetId: destinoId })
+          .where(eq(budgets.id, budgetId))
+          .run();
+      }
+
+      // Configuração que varia por vigência (a fonte de verdade do orçamento).
+      for (const row of records(data.budgetVersions)) {
+        const budgetId = budgetMap.get(text(row.budgetId));
+        const vigenteApartir = text(row.vigenteApartir);
+        if (!budgetId || !vigenteApartir) continue;
+        tx.insert(budgetVersions)
+          .values({
+            id: crypto.randomUUID(),
+            workspaceId,
+            budgetId,
+            vigenteApartir,
+            nome: text(row.nome, "Orçamento importado"),
+            valorPadrao: Math.max(0, numberValue(row.valorPadrao)),
+            diaFechamento: Math.min(
+              31,
+              Math.max(1, numberValue(row.diaFechamento, 1)),
+            ),
+            periodicidadeMeses: Math.min(
+              12,
+              Math.max(1, numberValue(row.periodicidadeMeses, 1)),
+            ),
+            baseValorPeriodo: pick(
+              BUDGET_VALUE_BASES,
+              row.baseValorPeriodo,
+              "total",
+            ),
+            antecedenciaCiclos: numberValue(row.antecedenciaCiclos) === 1 ? 1 : 0,
+            diaVencimento: Math.min(
+              31,
+              Math.max(1, numberValue(row.diaVencimento, 1)),
+            ),
+            origens: pick(
+              ["todas", "cartao", "contas"] as const,
+              row.origens,
+              "todas",
+            ),
+            contaId: accountMap.get(text(row.contaId)) ?? null,
+            cartaoId: cardMap.get(text(row.cartaoId)) ?? null,
+            cor: text(row.cor, "#34d399"),
+            icone: text(row.icone, "Target"),
+            categoriaIds: stringArray(row.categoriaIds)
+              .map((id) => categoryMap.get(id))
+              .filter((id): id is string => Boolean(id)),
+            createdAt: dateOrNull(row.createdAt) ?? new Date(),
+            updatedAt: dateOrNull(row.updatedAt) ?? new Date(),
+          })
+          .onConflictDoNothing()
+          .run();
+      }
+
+      // Exceções de ciclo (excluído ou ajuste pontual sobre a vigência).
+      for (const row of records(data.budgetCycleExceptions)) {
+        const budgetId = budgetMap.get(text(row.budgetId));
+        const ciclo = text(row.ciclo);
+        const tipo = pick(
+          ["excluido", "ajustado"] as const,
+          row.tipo,
+          "excluido",
+        );
+        if (!budgetId || !ciclo) continue;
+        tx.insert(budgetCycleExceptions)
+          .values({
+            id: crypto.randomUUID(),
+            workspaceId,
+            budgetId,
+            ciclo,
+            tipo,
+            dados: remapVersionData(row.dados, {
+              accountMap,
+              cardMap,
+              categoryMap,
+            }),
+            createdAt: dateOrNull(row.createdAt) ?? new Date(),
+            updatedAt: dateOrNull(row.updatedAt) ?? new Date(),
+          })
+          .onConflictDoNothing()
+          .run();
+      }
+
+      // Fechamentos manuais de ciclo (liberam a sobra).
+      for (const row of records(data.budgetCycleClosures)) {
+        const budgetId = budgetMap.get(text(row.budgetId));
+        const ciclo = text(row.ciclo);
+        if (!budgetId || !ciclo) continue;
+        tx.insert(budgetCycleClosures)
+          .values({
+            id: crypto.randomUUID(),
+            workspaceId,
+            budgetId,
+            ciclo,
+            dataFechamento: text(row.dataFechamento) || null,
+            createdAt: dateOrNull(row.createdAt) ?? new Date(),
+            updatedAt: dateOrNull(row.updatedAt) ?? new Date(),
+          })
+          .onConflictDoNothing()
+          .run();
       }
 
       for (const row of records(data.budgetCategories)) {
@@ -1109,12 +1344,43 @@ export async function importJsonAction(input: {
           .run();
       }
 
-      // Rateio do orçamento: orçamentos só têm id novo depois do loop acima.
+      // Rateio/orçamento manual: os orçamentos só têm id novo depois do loop
+      // acima, então o vínculo é remapeado aqui.
       for (const row of records(data.transactions)) {
         const transactionId = transactionMap.get(text(row.id));
         if (!transactionId) continue;
-        const rateio = Array.isArray(row.orcamentoRateio)
-          ? row.orcamentoRateio
+        const ignoraOrcamento = booleanValue(row.orcamentoIgnorado);
+        const orcamentoId = ignoraOrcamento
+          ? null
+          : (budgetMap.get(text(row.orcamentoId)) ?? null);
+        const rateio = ignoraOrcamento
+          ? []
+          : (Array.isArray(row.orcamentoRateio) ? row.orcamentoRateio : []);
+        const remapeado = rateio.flatMap((parte) => {
+          const budgetId = budgetMap.get(text(parte?.budgetId));
+          const valor = numberValue(parte?.valor);
+          return budgetId && valor > 0 ? [{ budgetId, valor }] : [];
+        });
+        if (!orcamentoId && !ignoraOrcamento && remapeado.length === 0) {
+          continue;
+        }
+        tx.update(transactions)
+          .set({
+            orcamentoId,
+            orcamentoIgnorado: ignoraOrcamento,
+            orcamentoRateio: remapeado,
+          })
+          .where(eq(transactions.id, transactionId))
+          .run();
+      }
+
+      // Os templates das recorrências também guardam rateio/orçamento manual.
+      for (const row of records(data.recurrences)) {
+        const recurrenceId = recurrenceMap.get(text(row.id));
+        if (!recurrenceId) continue;
+        const rawTemplate = (row.template ?? {}) as Partial<RecurrenceTemplate>;
+        const rateio = Array.isArray(rawTemplate.orcamentoRateio)
+          ? rawTemplate.orcamentoRateio
           : [];
         const remapeado = rateio.flatMap((parte) => {
           const budgetId = budgetMap.get(text(parte?.budgetId));
@@ -1122,9 +1388,18 @@ export async function importJsonAction(input: {
           return budgetId && valor > 0 ? [{ budgetId, valor }] : [];
         });
         if (remapeado.length === 0) continue;
-        tx.update(transactions)
-          .set({ orcamentoRateio: remapeado })
-          .where(eq(transactions.id, transactionId))
+        const existing = tx
+          .select({ template: recurrences.template })
+          .from(recurrences)
+          .where(eq(recurrences.id, recurrenceId))
+          .get();
+        if (!existing) continue;
+        tx.update(recurrences)
+          .set({
+            template: { ...existing.template, orcamentoRateio: remapeado },
+            updatedAt: new Date(),
+          })
+          .where(eq(recurrences.id, recurrenceId))
           .run();
       }
     });

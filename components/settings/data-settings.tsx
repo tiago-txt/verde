@@ -239,7 +239,8 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
             <CardTitle>Exportar tudo (JSON)</CardTitle>
             <CardDescription>
               Contas, cartões, categorias, tags, lançamentos, recorrências,
-              orçamentos e overrides. Sem senhas ou segredos.
+              orçamentos (vigências, ciclos e fechamentos) e rateios. Sem senhas
+              ou segredos.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -295,8 +296,8 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
             Restaurar backup (JSON)
           </CardTitle>
           <CardDescription>
-            Recria contas, cartões, categorias, tags, lançamentos, recorrências e
-            orçamentos dentro do seu workspace, remapeando os IDs. Útil para
+            Recria o arquivo exportado dentro do seu workspace, remapeando os
+            IDs. O que já existe com o mesmo nome é reaproveitado. Útil para
             restaurar a conta de um único usuário.
           </CardDescription>
         </CardHeader>

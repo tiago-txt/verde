@@ -668,8 +668,11 @@ recomendado para desastre total. Para restaurar apenas uma pessoa:
 2. Crie/abra a conta dela e vá em **Configurações → Dados → Restaurar backup
    (JSON)**.
 3. O arquivo é recriado **dentro do workspace dela**, com contas, cartões,
-   categorias, tags, lançamentos, recorrências e orçamentos; os IDs são
-   remapeados e nomes duplicados recebem sufixo.
+   categorias, tags, lançamentos, recorrências e orçamentos (incluindo
+   vigências, ciclos excluídos/ajustados, fechamentos de ciclo e rateios); os
+   IDs são remapeados. Contas, cartões, categorias e tags que já existem com o
+   mesmo nome são **reaproveitados** — a restauração não cria "Nome (2)" nem
+   duplica cadastros; só registros inéditos ganham sufixo em caso de conflito.
 
 O JSON não contém senhas nem segredos. Se o usuário foi excluído, o admin pode
 criá-lo novamente em **Configurações → Usuários** antes de restaurar.

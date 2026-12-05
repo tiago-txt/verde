@@ -3,7 +3,10 @@ import { scopedDb } from "@/lib/db/scoped";
 import {
   accounts,
   budgetCategories,
+  budgetCycleClosures,
+  budgetCycleExceptions,
   budgetOverrides,
+  budgetVersions,
   budgets,
   categories,
   creditCards,
@@ -81,6 +84,21 @@ export function exportAllData(workspaceId: string) {
         .select()
         .from(budgetOverrides)
         .where(ws(budgetOverrides.workspaceId))
+        .all(),
+      budgetVersions: db
+        .select()
+        .from(budgetVersions)
+        .where(ws(budgetVersions.workspaceId))
+        .all(),
+      budgetCycleExceptions: db
+        .select()
+        .from(budgetCycleExceptions)
+        .where(ws(budgetCycleExceptions.workspaceId))
+        .all(),
+      budgetCycleClosures: db
+        .select()
+        .from(budgetCycleClosures)
+        .where(ws(budgetCycleClosures.workspaceId))
         .all(),
     },
   };
