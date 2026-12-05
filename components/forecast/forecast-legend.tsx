@@ -9,7 +9,7 @@ export type ForecastLegendItem = {
 
 const AMOSTRAS: Record<ForecastLegendItem["tipo"], React.ReactNode> = {
   linha: (
-    <span aria-hidden className="h-0.5 w-5 shrink-0 rounded-full bg-primary" />
+    <span aria-hidden className="h-0.5 w-5 shrink-0 rounded-full bg-chart-line" />
   ),
   "linha-tracejada": (
     <span
@@ -23,13 +23,13 @@ const AMOSTRAS: Record<ForecastLegendItem["tipo"], React.ReactNode> = {
   margem: (
     <span
       aria-hidden
-      className="w-5 shrink-0 border-t border-dashed border-destructive"
+      className="w-5 shrink-0 border-t border-dashed border-chart-margin"
     />
   ),
   abaixo: (
     <span
       aria-hidden
-      className="h-2.5 w-5 shrink-0 rounded-sm bg-destructive/10"
+      className="h-2.5 w-5 shrink-0 rounded-sm bg-chart-margin/10"
     />
   ),
 };

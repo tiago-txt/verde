@@ -377,7 +377,7 @@ function ComparisonTooltip({
   // Rótulo e valor em colunas: valor negativo não é espremido nem quebrado
   // no meio (o "R$" do Intl já traz espaço não separável).
   return (
-    <div className="w-56 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
+    <div className="w-56 rounded-lg border border-border bg-card p-2.5 text-xs shadow-panel">
       <p className="font-medium">{formatDate(String(label ?? row.data))}</p>
       <div className="mt-1 space-y-0.5">
         <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
@@ -1464,8 +1464,9 @@ export function ForecastSimulator({
                 margin={{ left: 0, right: 8, top: 8 }}
               >
                 <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="hsl(var(--border))"
+                  strokeDasharray="2 4"
+                  stroke="hsl(var(--chart-grid))"
+                  strokeOpacity={0.5}
                 />
                 <XAxis
                   dataKey="data"
@@ -1474,7 +1475,7 @@ export function ForecastSimulator({
                     formatMonthShort(String(value).slice(0, 7))
                   }
                   tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
-                  axisLine={{ stroke: "hsl(var(--border))" }}
+                  axisLine={{ stroke: "hsl(var(--chart-grid))" }}
                   tickLine={false}
                   minTickGap={24}
                 />
@@ -1489,12 +1490,12 @@ export function ForecastSimulator({
                 <ReferenceArea
                   y1={dominioDoResultado?.[0] ?? 0}
                   y2={margem}
-                  fill="hsl(var(--destructive))"
-                  fillOpacity={0.1}
+                  fill="hsl(var(--chart-margin))"
+                  fillOpacity={0.08}
                 />
                 <ReferenceLine
                   y={margem}
-                  stroke="hsl(var(--destructive))"
+                  stroke="hsl(var(--chart-margin))"
                   strokeDasharray="4 4"
                 />
                 <Tooltip
@@ -1550,10 +1551,10 @@ export function ForecastSimulator({
                 <Line
                   type="monotone"
                   dataKey="depois"
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={2.5}
+                  stroke="hsl(var(--chart-line))"
+                  strokeWidth={2}
                   dot={false}
-                  activeDot={{ r: 3 }}
+                  activeDot={{ r: 4, fill: "hsl(var(--chart-line))" }}
                   name="Com a simulação"
                 />
               </ComposedChart>

@@ -11,6 +11,7 @@ import {
   findBankIcon,
   type BankIconDefinition,
 } from "@/lib/finance/bank-icons";
+import { corDeCategoria } from "@/lib/design/category-color";
 
 export type TileEntityKind =
   | "categoria"
@@ -138,7 +139,8 @@ export function tileSpec(
     case "categoria":
     default:
       return {
-        color: entity.cor || PRIMARY,
+        // A pastilha da categoria usa a cor harmonizada (pastel empoeirado).
+        color: corDeCategoria(entity.cor) || PRIMARY,
         icon: getIcon(entity.icone || "Circle"),
         motif: tileMotif(seedFor(kind, entity)),
         variant: "neutral",

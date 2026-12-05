@@ -256,7 +256,7 @@ function CategoryTab({
         <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm">
             {filters.tipo === "despesa" ? "Despesas" : "Receitas"} por categoria
-            <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+            <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
               por competência
             </span>
           </CardTitle>
@@ -457,7 +457,7 @@ function MonthTab({
           <CardTitle className="text-sm">
             {filters.tipo === "despesa" ? "Despesas" : "Receitas"} por mês e
             categoria
-            <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+            <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
               por competência
             </span>
           </CardTitle>

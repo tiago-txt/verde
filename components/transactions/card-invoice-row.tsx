@@ -28,8 +28,8 @@ export function CardInvoiceRow({
     aberta: { label: "Aberta", tone: "text-amber" },
     fechada: { label: "Fechada", tone: "text-info" },
     parcial: { label: "Parcial", tone: "text-amber" },
-    paga: { label: "Paga", tone: "text-primary" },
-    vencida: { label: "Vencida", tone: "text-clay" },
+    paga: { label: "Paga", tone: "text-success" },
+    vencida: { label: "Vencida", tone: "text-destructive" },
   }[projectionStatus];
   const pagador =
     event.pagamentos.find((item) => Boolean(item.contaNome)) ?? null;
@@ -166,11 +166,7 @@ export function CardInvoiceRow({
         <span
           className={cn(
             "tabular whitespace-nowrap text-sm font-semibold leading-5 sm:text-lg",
-            isPaid
-              ? "text-clay"
-              : isOverdue
-                ? "text-clay"
-                : "text-on-surface",
+            isOverdue ? "text-destructive" : "text-expense-value",
           )}
         >
           −{formatCurrency(event.total)}

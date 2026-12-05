@@ -17,18 +17,10 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { corDaCategoria } from "@/lib/design/category-color";
+import { CATEGORY_FALLBACK_COLORS } from "@/lib/colors";
 import { formatCurrency, formatCurrencyCompact, formatMonthShort } from "@/lib/format";
 import type { MonthlyPoint, TopCategory } from "@/lib/finance/reports";
-
-const PALETTE = [
-  "hsl(var(--emerald))",
-  "hsl(var(--primary))",
-  "hsl(var(--amber))",
-  "hsl(var(--info))",
-  "hsl(var(--clay))",
-  "hsl(var(--terracotta))",
-  "hsl(var(--outline))",
-];
 
 export function CategoryDonut({
   categories,
@@ -48,7 +40,7 @@ export function CategoryDonut({
 
   const data = categories.map((item, index) => ({
     ...item,
-    color: item.cor ?? PALETTE[index % PALETTE.length],
+    color: corDaCategoria(item.cor, CATEGORY_FALLBACK_COLORS, index),
   }));
 
   return (
@@ -77,8 +69,9 @@ export function CategoryDonut({
               nameKey="nome"
               innerRadius="55%"
               outerRadius="82%"
-              paddingAngle={1}
-              stroke="transparent"
+              paddingAngle={1.5}
+              stroke="hsl(var(--card))"
+              strokeWidth={1.5}
               style={{ cursor: "pointer" }}
             >
               {data.map((item) => (
@@ -102,7 +95,7 @@ export function CategoryDonut({
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="text-center">
-            <p className="font-mono text-xs uppercase tracking-[0.08em] text-outline">
+            <p className="label-caps text-outline">
               Total
             </p>
             <p className="tabular text-lg font-semibold text-on-surface">
@@ -222,12 +215,16 @@ export function EvolutionChart({
         >
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ left: 0, right: 4, top: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <CartesianGrid
+                strokeDasharray="2 4"
+                stroke="hsl(var(--chart-grid))"
+                strokeOpacity={0.5}
+              />
               <XAxis
                 dataKey="mes"
                 tickFormatter={(value) => formatMonthShort(String(value))}
                 tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
-                axisLine={{ stroke: "hsl(var(--border))" }}
+                axisLine={{ stroke: "hsl(var(--chart-grid))" }}
                 tickLine={false}
               />
               <YAxis
@@ -259,12 +256,20 @@ export function EvolutionChart({
                       : "Saldo"
                 }
               />
-              <Bar dataKey="receitas" fill="hsl(var(--emerald))" radius={[3, 3, 0, 0]} />
-              <Bar dataKey="despesas" fill="hsl(var(--clay))" radius={[3, 3, 0, 0]} />
+              <Bar
+                dataKey="receitas"
+                fill="hsl(var(--income-value))"
+                radius={[3, 3, 0, 0]}
+              />
+              <Bar
+                dataKey="despesas"
+                fill="hsl(var(--expense-value))"
+                radius={[3, 3, 0, 0]}
+              />
               <Line
                 type="monotone"
                 dataKey="saldo"
-                stroke="hsl(var(--primary))"
+                stroke="hsl(var(--chart-line))"
                 strokeWidth={2}
                 dot={false}
               />

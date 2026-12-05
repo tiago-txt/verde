@@ -106,12 +106,12 @@ export const TransactionRow = memo(function TransactionRow({
         ? "−"
         : "";
   const valueColor = isInvoicePayment
-    ? "text-clay"
+    ? "text-expense-value"
     : isTransfer
       ? "text-info"
       : transaction.tipo === "receita"
-        ? "text-primary"
-        : "text-clay";
+        ? "text-income-value"
+        : "text-expense-value";
   // Faturas/pagamentos usam filete cinza; o restante segue o tipo.
   const isInvoiceIndicator =
     isInvoicePayment || Boolean(transaction.faturaChave);
@@ -120,8 +120,8 @@ export const TransactionRow = memo(function TransactionRow({
     : isTransfer
       ? "!border-l-info/70"
       : transaction.tipo === "receita"
-        ? "!border-l-primary/70"
-        : "!border-l-clay/70";
+        ? "!border-l-income-line/70"
+        : "!border-l-expense-line/70";
 
   const rowStatus = transactionRowStatus({
     pago: paid,

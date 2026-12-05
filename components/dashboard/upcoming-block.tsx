@@ -120,7 +120,7 @@ export function UpcomingBlock({ expenses, invoices }: UpcomingBlockProps) {
           </div>
 
           <div className="flex items-center justify-end gap-2">
-            <span className="tabular shrink-0 text-sm font-semibold text-destructive">
+            <span className="tabular shrink-0 text-sm font-semibold text-invoice-value">
               {formatCurrency(
                 item.kind === "invoice" ? item.data.restante : item.data.valor,
               )}

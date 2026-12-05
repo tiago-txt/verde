@@ -38,10 +38,10 @@ export function ForecastBanner({
   }
 
   return (
-    <div className="relative flex items-start gap-3 overflow-hidden rounded-lg border border-grout bg-surface-low p-3 text-xs shadow-[0_12px_28px_-6px_rgba(7,16,11,0.9)] max-sm:shadow-md">
+    <div className="relative flex items-start gap-3 overflow-hidden rounded-lg border border-grout bg-card-surface p-3 text-xs shadow-panel max-sm:shadow-panel-mobile">
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-2.5 bg-amber shadow-[0_0_12px_hsl(var(--amber)/.55)] max-sm:shadow-none"
+        className="absolute inset-y-0 left-0 w-2.5 bg-amber"
       />
       <span
         aria-hidden="true"
@@ -60,7 +60,7 @@ export function ForecastBanner({
           {alert.saldoAtualNegativo ? (
             <>
               Saldo total hoje:{" "}
-              <span className="tabular font-semibold text-clay">
+              <span className="tabular font-semibold text-destructive">
                 {formatCurrency(alert.saldoAtual)}
               </span>
               . Mínimo de{" "}
@@ -68,7 +68,7 @@ export function ForecastBanner({
           ) : (
             <>Mínimo de </>
           )}
-          <span className="tabular font-semibold text-clay">
+          <span className="tabular font-semibold text-destructive">
             {formatCurrency(alert.menorSaldo)}
           </span>{" "}
           em {formatDate(alert.menorData)}.{" "}

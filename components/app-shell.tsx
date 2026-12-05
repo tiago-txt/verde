@@ -149,13 +149,13 @@ export function AppShell({ user, children }: AppShellProps) {
       />
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-grout/70 bg-surface-lowest shadow-[0_12px_32px_-8px_rgba(7,16,11,0.9)] transition-[width] duration-150 lg:flex",
+          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-grout/70 bg-sidebar-surface shadow-rail transition-[width] duration-150 lg:flex",
           collapsed ? "w-[72px]" : "w-[260px]",
         )}
       >
         <div
           className={cn(
-            "relative flex h-20 shrink-0 items-center overflow-hidden border-b border-grout/60 bg-gradient-to-b from-forest-container to-transparent",
+            "relative flex h-20 shrink-0 items-center overflow-hidden border-b border-grout/60 bg-forest-container",
             collapsed ? "justify-center px-2" : "justify-between px-4",
           )}
         >
@@ -190,7 +190,7 @@ export function AppShell({ user, children }: AppShellProps) {
         </div>
 
         {!collapsed && (
-          <p className="px-5 pb-1 pt-4 font-mono text-xs uppercase tracking-[0.08em] text-outline">
+          <p className="px-5 pb-1 pt-4 label-caps text-outline">
             Módulos
           </p>
         )}
@@ -287,7 +287,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
       <nav
         aria-label="Navegação principal"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-grout bg-surface-lowest shadow-[0_-6px_18px_rgba(0,0,0,0.22)] lg:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-grout bg-nav-surface shadow-nav lg:hidden"
       >
         <div className="grid h-14 grid-cols-5 items-stretch">
           {MOBILE_LEFT.map((item) => {

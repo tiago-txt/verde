@@ -48,7 +48,7 @@ export default async function LoginPage({
       <section className="deco-surface relative hidden overflow-hidden border-r border-grout bg-sidebar p-12 lg:flex lg:flex-col lg:justify-between">
         <div
           aria-hidden="true"
-          className="decor-glow pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(52,211,153,0.16),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(120,80,40,0.14),transparent_50%)]"
+          className="decor-glow pointer-events-none absolute inset-0 bg-auth-glow"
         />
 
         <Brand className="relative" />

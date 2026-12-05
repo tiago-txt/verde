@@ -15,7 +15,7 @@ export function DashboardMonthHeader({ month }: { month: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-1 rounded-lg border border-grout bg-forest-container/90 p-1 shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)]">
+      <div className="flex items-center gap-1 rounded-lg border border-grout bg-control-surface p-1 shadow-control">
         <Button
           type="button"
           variant="ghost"

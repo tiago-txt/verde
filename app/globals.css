@@ -5,6 +5,17 @@
 @layer base {
   :root {
     /* Tema claro: marfim/cerâmica */
+    /* Escala da marca (esmeralda) — base do tema Verde */
+    --brand-50: 152 60% 96%;
+    --brand-100: 152 55% 92%;
+    --brand-200: 152 50% 84%;
+    --brand-300: 152 45% 70%;
+    --brand-400: 152 45% 52%;
+    --brand-500: 152 55% 40%;
+    --brand-600: 152 62% 32%;
+    --brand-700: 152 60% 26%;
+    --brand-800: 152 62% 21%;
+    --brand-900: 152 64% 16%;
     --background: 43 50% 93%;
     --foreground: 150 38% 11%;
     --card: 44 100% 97%;
@@ -15,6 +26,8 @@
     --primary-foreground: 44 100% 97%;
     --primary-fill: 153 100% 30%;
     --primary-fill-foreground: 0 0% 100%;
+    --primary-fill-hover: 153 100% 26%;
+    --primary-fill-active: 153 100% 22%;
     --secondary: 43 24% 88%;
     --secondary-foreground: 150 34% 18%;
     --muted: 43 24% 89%;
@@ -51,6 +64,60 @@
     --amber: 36 82% 32%;
     --error-text: 12 70% 36%;
     --tile-surface: 150 22% 28%;
+    --expense: 18 45% 45%;
+    --expense-soft: 18 55% 95%;
+    --expense-foreground: 0 0% 100%;
+    /* Valor de despesa na lista: no tema Verde mantém o terracota aprovado. */
+    --expense-value: 12 62% 42%;
+    /* Valor de fatura/despesa no Dashboard: no Verde mantém o vermelho atual,
+       que era o próprio --destructive. */
+    --invoice-value: 12 62% 42%;
+    /* Acentos de receita/despesa/resultado: no Verde seguem esmeralda/clay/marca. */
+    --income-accent: 160 84% 30%;
+    --expense-accent: 12 62% 42%;
+    --result-accent: 152 60% 28%;
+    /* Cor do valor e do filete de receita/despesa por paleta. */
+    --income-value: 152 60% 28%;
+    --income-line: 152 60% 28%;
+    --expense-line: 12 62% 42%;
+    /* Gráficos: linha da marca, preenchimento em gradiente e margem de alerta */
+    --chart-line: 152 60% 28%;
+    --chart-margin: 12 62% 42%;
+    --chart-grid: 46 28% 79%;
+    /* Superfícies e profundidade: um único idioma de sombra/borda.
+       A paleta rosa troca por hierarquia neutra (ver blocos data-palette). */
+    --card-bg: 43 55% 97%;
+    --card-border: 46 28% 79%;
+    --card-shadow: 0 12px 32px -12px rgba(7, 16, 11, 0.85);
+    --card-shadow-mobile: 0 2px 6px rgba(7, 16, 11, 0.45);
+    --sidebar-bg: 44 100% 99%;
+    --sidebar-shadow: 0 12px 32px -8px rgba(7, 16, 11, 0.9);
+    --nav-bg: 44 100% 99%;
+    --nav-shadow: 0 -6px 18px rgba(0, 0, 0, 0.22);
+    --hero-bg: 43 55% 97%;
+    --hero-border: 46 28% 79%;
+    --hero-shadow: 0 20px 48px -24px rgba(7, 16, 11, 0.9);
+    --control-bg: 43 45% 92%;
+    --control-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    --enamel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 0 20px hsl(var(--primary) / 0.22);
+    --enamel-gradient: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.16),
+      transparent 45%,
+      rgba(255, 255, 255, 0.16)
+    );
+    --hero-gradient: none;
+    --auth-glow: radial-gradient(
+      ellipse at top left,
+      rgba(52, 211, 153, 0.16),
+      transparent 55%
+    ),
+      radial-gradient(
+        ellipse at bottom right,
+        rgba(120, 80, 40, 0.14),
+        transparent 50%
+      );
     --deco-corner-opacity: 0.06;
     --deco-emblem-opacity: 0.13;
     --deco-pattern-opacity: 0.05;
@@ -92,6 +159,8 @@
     --primary-foreground: 153 100% 7%;
     --primary-fill: 153 100% 36%;
     --primary-fill-foreground: 153 100% 7%;
+    --primary-fill-hover: 153 100% 42%;
+    --primary-fill-active: 153 100% 30%;
     --secondary: 148 27% 11%;
     --secondary-foreground: 131 17% 88%;
     --muted: 144 20% 10%;
@@ -128,6 +197,42 @@
     --amber: 39 70% 50%;
     --error-text: 6 100% 84%;
     --tile-surface: 147 27% 15%;
+    --expense: 18 45% 62%;
+    --expense-soft: 18 30% 18%;
+    --expense-foreground: 150 40% 8%;
+    --expense-value: 0 70% 62%;
+    --invoice-value: 0 70% 62%;
+    --income-accent: 160 84% 39%;
+    --expense-accent: 0 70% 62%;
+    --result-accent: 144 71% 58%;
+    --income-value: 144 71% 58%;
+    --income-line: 144 71% 58%;
+    --expense-line: 0 70% 62%;
+    --chart-line: 144 71% 58%;
+    --chart-margin: 0 70% 62%;
+    --chart-grid: 149 28% 16%;
+    --card-bg: 144 20% 10%;
+    --card-border: 149 28% 16%;
+    --card-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+    --card-shadow-mobile: 0 2px 6px rgba(0, 0, 0, 0.45);
+    --sidebar-bg: 147 39% 5%;
+    --sidebar-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+    --nav-bg: 147 39% 5%;
+    --nav-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+    --hero-bg: 144 20% 10%;
+    --hero-border: 149 28% 16%;
+    --hero-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.65);
+    --control-bg: 148 27% 11%;
+    --control-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    --enamel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 0 16px hsl(var(--primary) / 0.18);
+    --enamel-gradient: linear-gradient(
+      to top,
+      rgba(0, 0, 0, 0.2),
+      transparent 50%,
+      rgba(255, 255, 255, 0.1)
+    );
+    --hero-gradient: none;
     --deco-corner-opacity: 0.06;
     --deco-emblem-opacity: 0.12;
     --deco-pattern-opacity: 0.035;
@@ -153,102 +258,237 @@
      Não redefine os tokens de decoração (--deco-*) para não anular os modos
      Desligadas/Sutis/Normais; as cores semânticas seguem esmeralda/terracota/
      cobalto/âmbar. */
+  /* Paleta "rosa" — sistema completo, sobreposto ao claro/escuro.
+     Princípios: neutros quentes quase imperceptíveis como superfícies; o rosa
+     aparece só como acento (escala --brand-*); semântica separada da marca
+     (verde-azulado para receita, vermelho-alaranjado para alerta). */
   :root[data-palette="rosa"]:not(.dark) {
-    --background: 348 45% 97%;
-    --foreground: 345 28% 18%;
-    --card: 348 60% 99%;
-    --card-foreground: 345 28% 18%;
-    --popover: 348 60% 99%;
-    --popover-foreground: 345 28% 18%;
-    --primary: 345 30% 38%;
-    --primary-foreground: 348 100% 99%;
-    --primary-fill: 347 45% 72%;
-    --primary-fill-foreground: 345 38% 16%;
-    --secondary: 348 25% 94%;
-    --secondary-foreground: 345 25% 20%;
-    --muted: 348 25% 94%;
-    --muted-foreground: 345 10% 36%;
-    --accent: 348 30% 95%;
-    --accent-foreground: 345 25% 20%;
-    --destructive: 8 62% 40%;
-    --destructive-foreground: 0 100% 99%;
-    --success: 158 55% 26%;
-    --success-foreground: 0 100% 99%;
-    --warning: 34 80% 31%;
-    --warning-foreground: 0 100% 99%;
-    --info: 214 65% 40%;
-    --info-foreground: 0 100% 99%;
-    --gold: 36 55% 34%;
-    --gold-foreground: 345 30% 10%;
-    --border: 348 20% 88%;
-    --input: 348 18% 82%;
-    --ring: 345 32% 45%;
-    --sidebar: 348 30% 97%;
-    --sidebar-foreground: 345 28% 18%;
-    --surface-lowest: 348 60% 99%;
-    --surface-low: 348 40% 98%;
-    --surface: 348 60% 99%;
-    --forest-container: 348 28% 96%;
-    --forest-high: 348 25% 94%;
-    --forest-highest: 348 22% 91%;
-    --grout: 348 20% 88%;
-    --on-surface: 345 25% 20%;
+    /* Escala da marca (rosa empoeirado) — light */
+    --brand-50: 345 60% 97%;
+    --brand-100: 345 50% 94%;
+    --brand-200: 345 45% 88%;
+    --brand-300: 345 45% 80%;
+    --brand-400: 345 48% 68%;
+    --brand-500: 345 48% 56%;
+    --brand-600: 346 46% 44%;
+    --brand-700: 345 42% 36%;
+    --brand-800: 344 40% 28%;
+    --brand-900: 343 38% 20%;
+
+    /* Superfícies: bg tênue → cards brancos → painel interno */
+    --background: 345 12% 97.5%;
+    --foreground: 345 20% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 345 20% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 345 20% 16%;
+    --surface-lowest: 0 0% 100%;
+    --surface-low: 0 0% 100%;
+    --surface: 0 0% 100%;
+    --sidebar: 345 14% 96.8%;
+    --sidebar-foreground: 345 20% 16%;
+    --forest-container: 345 16% 96%;
+    --forest-high: 345 18% 93.5%;
+    --forest-highest: 345 14% 91%;
+
+    /* Acento: 700 para texto/ícone, 600 para preenchimento sólido */
+    --primary: 345 42% 36%;
+    --primary-foreground: 0 0% 100%;
+    --primary-fill: 346 46% 44%;
+    --primary-fill-foreground: 0 0% 100%;
+    --primary-fill-hover: 345 44% 39%;
+    --primary-fill-active: 344 40% 32%;
+    --secondary: 345 14% 95%;
+    --secondary-foreground: 345 20% 18%;
+    --muted: 345 14% 95%;
+    --muted-foreground: 345 9% 38%;
+    --accent: 345 24% 94%;
+    --accent-foreground: 345 20% 18%;
+
+    /* Semântica separada da marca */
+    --destructive: 6 64% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 158 45% 30%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 78% 30%;
+    --warning-foreground: 0 0% 100%;
+    --info: 210 55% 38%;
+    --info-foreground: 0 0% 100%;
+    --gold: 40 62% 32%;
+    --gold-foreground: 0 0% 100%;
+    /* Despesa: terracota quente, distinto do rosa da marca e do vermelho de alerta */
+    --expense: 14 62% 40%;
+    --expense-soft: 14 60% 95%;
+    --expense-foreground: 0 0% 100%;
+    --expense-value: 14 62% 40%;
+    --invoice-value: 14 62% 40%;
+    --income-accent: 158 45% 30%;
+    --expense-accent: 14 62% 40%;
+    --result-accent: 345 42% 36%;
+    --income-value: 158 45% 30%;
+    --income-line: 158 45% 30%;
+    --expense-line: 14 62% 40%;
+    /* Gráficos: linha na marca 600 (claro) e 400/500 (escuro) */
+    --chart-line: 346 46% 44%;
+    --chart-margin: 14 50% 45%;
+    --chart-grid: 345 12% 90%;
+
+    --border: 345 12% 90%;
+    --input: 345 10% 84%;
+    --ring: 345 45% 48%;
+    --grout: 345 12% 88%;
+    --on-surface: 345 20% 18%;
     --outline: 345 8% 42%;
-    --emerald: 160 84% 30%;
-    --clay: 8 62% 40%;
-    --terracotta: 12 58% 40%;
-    --amber: 34 80% 31%;
-    --error-text: 8 70% 34%;
-    --tile-surface: 345 16% 32%;
+    --emerald: 158 45% 30%;
+    --clay: 18 62% 40%;
+    --terracotta: 20 58% 42%;
+    --amber: 38 78% 30%;
+    --error-text: 18 70% 34%;
+    --tile-surface: 345 18% 30%;
+
+    /* Profundidade: borda 1px + sombra mínima (sem gradiente no botão) */
+    --card-bg: 0 0% 100%;
+    --card-border: 345 12% 90%;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --card-shadow-mobile: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --sidebar-bg: 345 14% 96.8%;
+    --sidebar-shadow: none;
+    --nav-bg: 0 0% 100%;
+    --nav-shadow: 0 -1px 2px rgba(0, 0, 0, 0.04);
+    --hero-bg: 345 18% 96.5%;
+    --hero-border: 345 14% 89%;
+    --hero-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --control-bg: 345 16% 96%;
+    --control-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+    --enamel-shadow: none;
+    --enamel-gradient: none;
+    --hero-gradient: linear-gradient(
+      135deg,
+      hsl(345 60% 97%),
+      hsl(345 50% 94%)
+    );
+    --auth-glow: radial-gradient(
+      ellipse at top left,
+      hsl(345 60% 90% / 0.55),
+      transparent 58%
+    ),
+      radial-gradient(
+        ellipse at bottom right,
+        hsl(345 40% 85% / 0.4),
+        transparent 52%
+      );
   }
 
   :root.dark[data-palette="rosa"] {
-    --background: 340 14% 9%;
-    --foreground: 345 22% 93%;
-    --card: 340 12% 12%;
-    --card-foreground: 345 20% 90%;
-    --popover: 340 13% 11%;
-    --popover-foreground: 345 20% 90%;
+    /* Escala da marca (rosa empoeirado) — dark, luminosidade invertida */
+    --brand-50: 345 24% 10%;
+    --brand-100: 345 24% 14%;
+    --brand-200: 345 26% 20%;
+    --brand-300: 345 30% 28%;
+    --brand-400: 345 55% 72%;
+    --brand-500: 345 52% 68%;
+    --brand-600: 345 50% 64%;
+    --brand-700: 345 55% 80%;
+    --brand-800: 345 50% 86%;
+    --brand-900: 345 45% 92%;
+
+    /* Superfícies: fundo quase preto-arroxeado → cards → painel elevado */
+    --background: 300 7% 8%;
+    --foreground: 345 14% 92%;
+    --card: 300 7% 11%;
+    --card-foreground: 345 12% 90%;
+    --popover: 300 6% 13%;
+    --popover-foreground: 345 12% 90%;
+    --surface-lowest: 300 8% 7%;
+    --surface-low: 300 7% 11%;
+    --surface: 300 7% 11%;
+    --sidebar: 300 8% 6.5%;
+    --sidebar-foreground: 345 12% 90%;
+    --forest-container: 300 6% 13%;
+    --forest-high: 345 10% 18%;
+    --forest-highest: 300 6% 24%;
+
     --primary: 345 55% 80%;
-    --primary-foreground: 345 40% 10%;
-    --primary-fill: 345 40% 70%;
-    --primary-fill-foreground: 345 40% 10%;
-    --secondary: 340 12% 14%;
-    --secondary-foreground: 345 20% 90%;
-    --muted: 340 12% 13%;
-    --muted-foreground: 340 10% 64%;
-    --accent: 345 14% 18%;
-    --accent-foreground: 345 22% 93%;
-    --destructive: 5 72% 68%;
-    --destructive-foreground: 340 40% 8%;
-    --success: 155 55% 58%;
-    --success-foreground: 340 40% 8%;
-    --warning: 38 72% 58%;
-    --warning-foreground: 30 40% 8%;
-    --info: 214 68% 66%;
-    --info-foreground: 340 40% 8%;
-    --gold: 38 65% 58%;
-    --gold-foreground: 340 40% 8%;
-    --border: 340 14% 21%;
-    --input: 340 12% 24%;
-    --ring: 345 55% 80%;
-    --sidebar: 340 16% 6%;
-    --sidebar-foreground: 345 20% 90%;
-    --surface-lowest: 340 16% 6%;
-    --surface-low: 340 12% 12%;
-    --surface: 340 12% 12%;
-    --forest-container: 340 12% 13%;
-    --forest-high: 345 14% 17%;
-    --forest-highest: 340 11% 23%;
-    --grout: 340 14% 21%;
-    --on-surface: 345 20% 90%;
-    --outline: 340 8% 58%;
-    --emerald: 160 60% 45%;
-    --clay: 5 72% 68%;
-    --terracotta: 8 58% 60%;
-    --amber: 38 72% 58%;
-    --error-text: 5 100% 86%;
-    --tile-surface: 345 14% 18%;
+    --primary-foreground: 345 40% 8%;
+    --primary-fill: 345 50% 64%;
+    --primary-fill-foreground: 345 40% 8%;
+    --primary-fill-hover: 345 52% 70%;
+    --primary-fill-active: 345 50% 58%;
+    --secondary: 300 6% 14%;
+    --secondary-foreground: 345 12% 90%;
+    --muted: 300 6% 13%;
+    --muted-foreground: 345 8% 64%;
+    --accent: 345 12% 18%;
+    --accent-foreground: 345 14% 92%;
+
+    --destructive: 6 70% 66%;
+    --destructive-foreground: 345 40% 8%;
+    --success: 158 45% 60%;
+    --success-foreground: 345 40% 8%;
+    --warning: 38 80% 62%;
+    --warning-foreground: 345 40% 8%;
+    --info: 210 62% 68%;
+    --info-foreground: 345 40% 8%;
+    --gold: 40 65% 60%;
+    --gold-foreground: 345 40% 8%;
+    --expense: 14 65% 68%;
+    --expense-soft: 14 30% 18%;
+    --expense-foreground: 345 40% 8%;
+    --expense-value: 14 65% 68%;
+    --invoice-value: 14 65% 68%;
+    --income-accent: 158 45% 60%;
+    --expense-accent: 14 65% 68%;
+    --result-accent: 345 55% 80%;
+    --income-value: 158 45% 60%;
+    --income-line: 158 45% 60%;
+    --expense-line: 14 65% 68%;
+    --chart-line: 345 52% 68%;
+    --chart-margin: 14 50% 62%;
+    --chart-grid: 300 6% 20%;
+
+    --border: 300 6% 20%;
+    --input: 300 6% 24%;
+    --ring: 345 55% 72%;
+    --grout: 300 6% 20%;
+    --on-surface: 345 12% 90%;
+    --outline: 345 6% 58%;
+    --emerald: 158 45% 60%;
+    --clay: 18 72% 66%;
+    --terracotta: 20 58% 60%;
+    --amber: 38 80% 62%;
+    --error-text: 18 100% 86%;
+    --tile-surface: 345 10% 18%;
+
+    --card-bg: 300 7% 11%;
+    --card-border: 300 6% 20%;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --card-shadow-mobile: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --sidebar-bg: 300 8% 6.5%;
+    --sidebar-shadow: none;
+    --nav-bg: 300 8% 6.5%;
+    --nav-shadow: 0 -1px 2px rgba(0, 0, 0, 0.3);
+    --hero-bg: 300 7% 11%;
+    --hero-border: 300 6% 20%;
+    --hero-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --control-bg: 345 10% 16%;
+    --control-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    --enamel-shadow: none;
+    --enamel-gradient: none;
+    --hero-gradient: linear-gradient(
+      135deg,
+      hsl(345 32% 22% / 0.5),
+      hsl(300 7% 11% / 0)
+    );
+    --auth-glow: radial-gradient(
+      ellipse at top left,
+      hsl(345 30% 30% / 0.5),
+      transparent 58%
+    ),
+      radial-gradient(
+        ellipse at bottom right,
+        hsl(345 25% 40% / 0.25),
+        transparent 52%
+      );
   }
 
   * {
@@ -303,6 +543,16 @@
   .tabular {
     font-family: var(--font-mono), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
+  }
+  /* Rótulo de tag/cabeçalho: sans pequena, caixa-alta e com respiro.
+     Mono fica reservado a valores monetários. */
+  .label-caps {
+    font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);
@@ -490,21 +740,14 @@
   .enamel {
     position: relative;
     overflow: hidden;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 0 20px hsl(var(--primary) / 0.22);
+    box-shadow: var(--enamel-shadow);
   }
   .enamel::before {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(
-      to top,
-      rgba(0, 0, 0, 0.16),
-      transparent 45%,
-      rgba(255, 255, 255, 0.16)
-    );
+    background: var(--enamel-gradient);
   }
   .pressable {
     transition: transform 150ms ease;
@@ -528,7 +771,7 @@
 @media (max-width: 639px) {
   /* Um único nível de superfície e nada de brilho/profundidade nas listas. */
   .card-glyph {
-    box-shadow: 0 2px 6px rgba(7, 16, 11, 0.45);
+    box-shadow: var(--card-shadow-mobile);
   }
   /* A barra do mês mantém 44px por definição da seção 1. */
   .month-stepper,

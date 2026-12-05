@@ -38,3 +38,6 @@ Thumbs.db
 # editor
 .vscode/
 .idea/
+
+# pasta de trabalho dos agentes
+.tmp-agent/

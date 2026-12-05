@@ -69,7 +69,7 @@ function TooltipContent({
   if (!row) return null;
 
   return (
-    <div className="w-52 rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg max-sm:shadow-md">
+    <div className="w-52 rounded-lg border border-border bg-card p-2.5 text-xs shadow-panel">
       <p className="font-medium">{formatDate(String(label ?? row.data))}</p>
       <div className="mt-1 flex items-baseline justify-between gap-2">
         <span className="text-muted-foreground">Saldo</span>
@@ -326,13 +326,17 @@ export function ForecastChart({
               setDia((atual) => (atual === valor ? null : valor));
             }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid
+              strokeDasharray="2 4"
+              stroke="hsl(var(--chart-grid))"
+              strokeOpacity={0.5}
+            />
             <XAxis
               dataKey="data"
               ticks={ticksX}
               tickFormatter={(value) => formatMonthShort(String(value).slice(0, 7))}
               tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
-              axisLine={{ stroke: "hsl(var(--border))" }}
+              axisLine={{ stroke: "hsl(var(--chart-grid))" }}
               tickLine={false}
               minTickGap={24}
             />
@@ -347,8 +351,8 @@ export function ForecastChart({
             <ReferenceArea
               y1={dominioMin}
               y2={projection.margem}
-              fill="hsl(var(--destructive))"
-              fillOpacity={0.1}
+              fill="hsl(var(--chart-margin))"
+              fillOpacity={0.08}
             />
             {focus && (
               <ReferenceArea
@@ -361,12 +365,12 @@ export function ForecastChart({
             {/* Margem sempre visível, com rótulo próprio. */}
             <ReferenceLine
               y={projection.margem}
-              stroke="hsl(var(--destructive))"
+              stroke="hsl(var(--chart-margin))"
               strokeDasharray="4 4"
               label={{
                 value: "margem",
                 position: "insideTopRight",
-                fill: "hsl(var(--destructive))",
+                fill: "hsl(var(--chart-margin))",
                 fontSize: 11,
               }}
             />
@@ -393,33 +397,61 @@ export function ForecastChart({
                 />
               )}
             />
+            <defs>
+              {/* Preenchimento vertical da marca: ~20% no topo, 0% na base. */}
+              <linearGradient id="forecastFill" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor="hsl(var(--chart-line))"
+                  stopOpacity={0.2}
+                />
+                <stop
+                  offset="100%"
+                  stopColor="hsl(var(--chart-line))"
+                  stopOpacity={0}
+                />
+              </linearGradient>
+            </defs>
             <Area
               type="monotone"
               dataKey="pior"
-              stroke="hsl(var(--primary))"
-              strokeWidth={2.5}
-              fill="hsl(var(--primary))"
-              fillOpacity={0.28}
-              activeDot={{ r: 3 }}
+              stroke="hsl(var(--chart-line))"
+              strokeWidth={2}
+              fill="url(#forecastFill)"
+              fillOpacity={1}
+              activeDot={{
+                r: 4,
+                fill: "hsl(var(--chart-line))",
+                stroke: "hsl(var(--card))",
+                strokeWidth: 2,
+              }}
               name="Com reservas e estimativas"
             />
-            {marcadores.map((marcador) => (
-              <ReferenceDot
-                key={`${marcador.data}:${marcador.rotulo}`}
-                x={marcador.data}
-                y={marcador.saldo}
-                r={4}
-                fill="hsl(var(--primary))"
-                stroke="hsl(var(--card))"
-                strokeWidth={2}
-                label={{
-                  value: marcador.rotulo,
-                  position: "top",
-                  fill: "hsl(var(--foreground))",
-                  fontSize: 11,
-                }}
-              />
-            ))}
+            {marcadores.map((marcador) => {
+              const menorSaldo = marcador.rotulo === "Menor saldo";
+              return (
+                <ReferenceDot
+                  key={`${marcador.data}:${marcador.rotulo}`}
+                  x={marcador.data}
+                  y={marcador.saldo}
+                  r={menorSaldo ? 5.5 : 4}
+                  fill={
+                    menorSaldo
+                      ? "hsl(var(--chart-line))"
+                      : "hsl(var(--card))"
+                  }
+                  stroke="hsl(var(--chart-line))"
+                  strokeWidth={menorSaldo ? 2.5 : 2}
+                  label={{
+                    value: marcador.rotulo,
+                    position: "top",
+                    fill: "hsl(var(--foreground))",
+                    fontSize: 11,
+                    fontWeight: menorSaldo ? 600 : 400,
+                  }}
+                />
+              );
+            })}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

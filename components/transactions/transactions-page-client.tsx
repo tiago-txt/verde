@@ -1154,7 +1154,7 @@ export function TransactionsPageClient({
           </p>
         </div>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5 rounded-lg border border-grout bg-forest-container/90 p-0.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)] max-[419px]:w-full max-[419px]:flex-none lg:flex-none lg:gap-1 lg:p-1">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-0.5 rounded-lg border border-grout bg-control-surface p-0.5 shadow-control max-[419px]:w-full max-[419px]:flex-none lg:flex-none lg:gap-1 lg:p-1">
           <Button
             type="button"
             variant="ghost"
@@ -1462,7 +1462,7 @@ export function TransactionsPageClient({
                     <span className="font-display tabular text-xl font-bold leading-none sm:text-2xl">
                       {Number(group.day.slice(8, 10))}
                     </span>
-                    <span className="rounded border border-grout bg-forest-high px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+                    <span className="rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
                       {new Intl.DateTimeFormat("pt-BR", {
                         weekday: "short",
                         timeZone: "UTC",

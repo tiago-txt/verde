@@ -179,7 +179,7 @@ export function IconPicker({
           ) : (
             ICON_GROUPS.map((group) => (
               <section key={group.id} className="space-y-1.5">
-                <h3 className="px-1 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-outline">
+                <h3 className="px-1 label-caps text-outline">
                   {group.label}
                 </h3>
                 <div

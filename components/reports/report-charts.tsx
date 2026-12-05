@@ -12,6 +12,8 @@ import {
 } from "recharts";
 import type { MonthlyCategorySeries } from "@/lib/finance/reports";
 import type { ReportCategory } from "@/lib/finance/reports";
+import { corDaCategoria } from "@/lib/design/category-color";
+import { CATEGORY_FALLBACK_COLORS } from "@/lib/colors";
 import {
   formatCurrency,
   formatCurrencyCompact,
@@ -19,13 +21,6 @@ import {
   formatMonthTitle,
 } from "@/lib/format";
 
-const FALLBACK = [
-  "hsl(var(--emerald))",
-  "hsl(var(--primary))",
-  "hsl(var(--amber))",
-  "hsl(var(--info))",
-  "hsl(var(--clay))",
-];
 const OTHERS_COLOR = "hsl(var(--outline))";
 
 export function CategoryBars({ items }: { items: ReportCategory[] }) {
@@ -52,7 +47,11 @@ export function CategoryBars({ items }: { items: ReportCategory[] }) {
               className="h-full rounded-full"
               style={{
                 width: `${Math.min(100, Math.max(0, item.percent))}%`,
-                backgroundColor: item.cor ?? FALLBACK[index % FALLBACK.length],
+                backgroundColor: corDaCategoria(
+                  item.cor,
+                  CATEGORY_FALLBACK_COLORS,
+                  index,
+                ),
               }}
             />
           </div>
@@ -105,12 +104,16 @@ export function MonthlyCategoryChart({
       >
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={series.points} margin={{ left: 0, right: 4, top: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid
+              strokeDasharray="2 4"
+              stroke="hsl(var(--chart-grid))"
+              strokeOpacity={0.5}
+            />
             <XAxis
               dataKey="mes"
               tickFormatter={(value) => formatMonthShort(String(value))}
               tick={{ fill: "hsl(var(--outline))", fontSize: 12 }}
-              axisLine={{ stroke: "hsl(var(--border))" }}
+              axisLine={{ stroke: "hsl(var(--chart-grid))" }}
               tickLine={false}
             />
             <YAxis
@@ -146,7 +149,11 @@ export function MonthlyCategoryChart({
                 key={category.id}
                 dataKey={category.id}
                 stackId="categorias"
-                fill={category.cor ?? FALLBACK[index % FALLBACK.length]}
+                fill={corDaCategoria(
+                  category.cor,
+                  CATEGORY_FALLBACK_COLORS,
+                  index,
+                )}
                 radius={index === series.categories.length - 1 ? [3, 3, 0, 0] : 0}
               />
             ))}

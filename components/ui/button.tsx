@@ -4,16 +4,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform",
+  "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:transition-transform",
   {
     variants: {
       variant: {
         default:
-          "enamel bg-primary-fill text-primary-fill-foreground hover:brightness-105",
+          "bg-primary-fill text-primary-fill-foreground hover:bg-primary-fill-hover active:bg-primary-fill-active",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_2px_8px_hsl(var(--destructive)/.18)] hover:bg-destructive/90 max-sm:shadow-none",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 max-sm:shadow-none",
         outline:
-          "border border-grout bg-surface-low text-on-surface shadow-sm hover:bg-forest-high hover:text-foreground",
+          "border border-grout bg-card-surface text-on-surface shadow-sm hover:bg-forest-high hover:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-forest-high",
         ghost: "hover:bg-forest-high hover:text-foreground",

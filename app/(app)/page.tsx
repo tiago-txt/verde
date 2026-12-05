@@ -58,18 +58,14 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-4">
-      <section className="relative flex min-h-32 items-center overflow-hidden rounded-lg border border-grout bg-surface-low p-5 shadow-[0_20px_48px_-24px_rgba(7,16,11,0.9)] max-sm:shadow-md sm:min-h-36 sm:p-7">
+      <section className="relative flex min-h-32 items-center overflow-hidden rounded-lg border border-hero-line bg-hero-surface bg-hero p-5 shadow-hero max-sm:shadow-panel-mobile sm:min-h-36 sm:p-7">
         <div
           aria-hidden="true"
           className="deco-pattern-hero azulejo absolute inset-0"
         />
         <div
           aria-hidden="true"
-          className="decor-glow pointer-events-none absolute hidden sm:block -right-20 -top-20 h-80 w-80 rounded-full bg-emerald/10 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="decor-glow pointer-events-none absolute hidden sm:block -bottom-24 left-1/3 h-72 w-72 rounded-full bg-forest-highest/40 blur-3xl"
+          className="decor-glow pointer-events-none absolute hidden sm:block -right-20 -top-20 h-80 w-80 rounded-full bg-brand-200/40 blur-3xl"
         />
         <div className="relative z-10">
           <h1 className="font-display text-[34px] font-bold leading-[42px] tracking-tight sm:text-[48px] sm:leading-[56px]">
@@ -309,7 +305,7 @@ async function MonthBlock({
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2">
         <CardTitle className="text-sm">
           Receitas × despesas
-          <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+          <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
             {CARD_BASIS_LABELS[cardBasis]}
           </span>
         </CardTitle>
@@ -332,27 +328,33 @@ async function MonthBlock({
       <CardContent className="flex flex-1 flex-col gap-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="relative min-w-0 overflow-hidden rounded-lg border border-grout bg-forest-container/60 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-            <span className="absolute inset-x-0 top-0 h-1 bg-emerald" aria-hidden="true" />
+            <span className="absolute inset-x-0 top-0 h-1 bg-income-accent" aria-hidden="true" />
             <p className="text-xs text-muted-foreground">Receitas</p>
-            <p className="tabular truncate text-lg font-semibold text-primary">
+            <p className="tabular truncate text-lg font-semibold text-success">
               {formatCurrency(result.receitas)}
             </p>
             <Variation value={incomeVariation} />
           </div>
           <div className="relative min-w-0 overflow-hidden rounded-lg border border-grout bg-forest-container/60 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-            <span className="absolute inset-x-0 top-0 h-1 bg-clay" aria-hidden="true" />
+            <span className="absolute inset-x-0 top-0 h-1 bg-expense-accent" aria-hidden="true" />
             <p className="text-xs text-muted-foreground">Despesas</p>
-            <p className="tabular truncate text-lg font-semibold text-clay">
+            <p className="tabular truncate text-lg font-semibold text-expense-value">
               {formatCurrency(result.despesas)}
             </p>
             <Variation value={expenseVariation} invert />
           </div>
           <div className="relative col-span-1 min-w-0 overflow-hidden rounded-lg border border-grout bg-forest-container/60 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 sm:col-span-1">
-            <span className="absolute inset-x-0 top-0 h-1 bg-primary" aria-hidden="true" />
+            <span
+              className={cn(
+                "absolute inset-x-0 top-0 h-1",
+                result.saldo >= 0 ? "bg-result-accent" : "bg-destructive",
+              )}
+              aria-hidden="true"
+            />
             <p className="text-xs text-muted-foreground">Resultado do mês</p>
             <p
               className={`tabular truncate text-lg font-semibold ${
-                result.saldo >= 0 ? "text-primary" : "text-clay"
+                result.saldo >= 0 ? "text-result-accent" : "text-destructive"
               }`}
             >
               {formatCurrency(result.saldo)}
@@ -365,13 +367,13 @@ async function MonthBlock({
 
         <div className="mt-auto rounded-lg border border-grout bg-forest-container/50 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-mono text-xs uppercase tracking-[0.08em] text-outline">
+            <span className="label-caps text-outline">
               Comprometimento da receita
             </span>
             <span
               className={cn(
                 "tabular text-sm font-semibold",
-                ratio.excedeu ? "text-clay" : "text-primary",
+                ratio.excedeu ? "text-destructive" : "text-result-accent",
               )}
             >
               {ratio.vazio ? "—" : `${ratio.comprometidoPct.toFixed(1)}%`}
@@ -391,11 +393,11 @@ async function MonthBlock({
             {!ratio.vazio && (
               <>
                 <span
-                  className="h-full bg-emerald"
+                  className="h-full bg-income-accent"
                   style={{ width: `${ratio.receitaShare * 100}%` }}
                 />
                 <span
-                  className="h-full bg-clay"
+                  className="h-full bg-expense-accent"
                   style={{ width: `${ratio.despesaShare * 100}%` }}
                 />
               </>
@@ -407,7 +409,7 @@ async function MonthBlock({
             ) : ratio.excedeu ? (
               <>
                 Despesas superam receitas em{" "}
-                <span className="tabular font-medium text-clay">
+                <span className="tabular font-medium text-destructive">
                   {formatCurrency(Math.abs(ratio.economia))}
                 </span>
                 .
@@ -415,7 +417,7 @@ async function MonthBlock({
             ) : (
               <>
                 Economia do mês:{" "}
-                <span className="tabular font-medium text-primary">
+                <span className="tabular font-medium text-result-accent">
                   {formatCurrency(ratio.economia)}
                 </span>
                 .
@@ -482,7 +484,7 @@ async function CategoryBlock({
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2">
         <CardTitle className="text-sm">
           Gastos por categoria
-          <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+          <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
             por competência
           </span>
         </CardTitle>
@@ -530,7 +532,7 @@ async function EvolutionBlock({
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm">
           Evolução mensal
-          <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary">
+          <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
             {CARD_BASIS_LABELS[cardBasis]}
           </span>
         </CardTitle>
