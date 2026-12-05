@@ -63,6 +63,7 @@ import {
   opcoesDoSimulador,
   type ForecastComparisonPoint,
 } from "@/lib/finance/forecast";
+import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { cn } from "@/lib/utils";
 import type {
   CandidatoDeCompra,
@@ -339,6 +340,7 @@ export type ForecastSimulatorCategory = {
   nome: string;
   icone?: string;
   cor?: string;
+  categoriaPaiId?: string | null;
 };
 
 type ForecastSimulatorProps = {
@@ -931,9 +933,14 @@ export function ForecastSimulator({
               onChange={(event) => setCategoriaId(event.target.value)}
             >
               <option value="">Sem categoria</option>
-              {categorias.map((categoria) => (
+              {listarCategoriasComPai(
+                categorias.map((categoria) => ({
+                  ...categoria,
+                  categoriaPaiId: categoria.categoriaPaiId ?? null,
+                })),
+              ).map(({ categoria, pai }) => (
                 <option key={categoria.id} value={categoria.id}>
-                  {categoria.nome}
+                  {pai ? `\u00A0\u00A0${categoria.nome}` : categoria.nome}
                 </option>
               ))}
             </NativeSelect>

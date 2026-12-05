@@ -45,6 +45,7 @@ export default async function DadosPage() {
         id: category.id,
         nome: category.nome,
         tipo: category.tipo,
+        categoriaPaiId: category.categoriaPaiId,
       })),
     tags: listTags(user.workspaceId),
   };

@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { CategoryIcon } from "@/components/category-icon";
+import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
 import { EntityTile } from "@/components/entity-tile";
 import type { CardOption } from "@/lib/db/queries/cards";
 import type { ReportFilters } from "@/lib/finance/report-filters";
@@ -23,6 +24,7 @@ import {
   buildReportSearchParams,
   type ReportType,
 } from "@/lib/finance/report-filters";
+import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { reportPeriodRange, type ReportPeriod } from "@/lib/finance/reports";
 import { cn } from "@/lib/utils";
 
@@ -111,8 +113,12 @@ export function ReportFiltersBar({
     [categories],
   );
   const query = categorySearch.trim().toLowerCase();
-  const filteredCategories = activeCategories.filter(
+  const visiveis = activeCategories.filter(
     (category) => !query || category.nome.toLowerCase().includes(query),
+  );
+  const categoriasFiltradas = listarCategoriasComPai(
+    activeCategories,
+    visiveis,
   );
 
   function navigate(next: ReportFilters) {
@@ -279,27 +285,42 @@ export function ReportFiltersBar({
               />
             </div>
             <div className="max-h-64 space-y-1 overflow-y-auto">
-              {filteredCategories.map((category) => (
+              {categoriasFiltradas.map(({ categoria, pai }) => (
                 <label
-                  key={category.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
+                  key={categoria.id}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent",
+                    pai && "pl-5",
+                  )}
                 >
                   <Checkbox
-                    checked={filters.categorias.includes(category.id)}
+                    checked={filters.categorias.includes(categoria.id)}
                     onCheckedChange={() =>
                       patch({
-                        categorias: toggleId(filters.categorias, category.id),
+                        categorias: toggleId(
+                          filters.categorias,
+                          categoria.id,
+                        ),
                       })
                     }
                   />
-                  <CategoryIcon
-                    id={category.id}
-                    icon={category.icone}
-                    color={category.cor}
-                    className="h-6 w-6"
-                    iconClassName="h-3 w-3"
-                  />
-                  <span className="truncate">{category.nome}</span>
+                  <span className="relative shrink-0">
+                    <CategoryIcon
+                      id={categoria.id}
+                      icon={categoria.icone}
+                      color={categoria.cor}
+                      className="h-6 w-6"
+                      iconClassName="h-3 w-3"
+                    />
+                    {pai && (
+                      <ParentCategoryBadge
+                        parent={pai}
+                        size="sm"
+                        className="absolute -bottom-1 -right-1 shadow-sm"
+                      />
+                    )}
+                  </span>
+                  <span className="truncate">{categoria.nome}</span>
                 </label>
               ))}
             </div>

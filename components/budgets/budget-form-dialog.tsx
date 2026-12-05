@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { CategoryIcon } from "@/components/category-icon";
+import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
 import { MonthPicker } from "@/components/calendar/month-picker";
 import { ColorPicker } from "@/components/color-picker";
 import { IconPicker } from "@/components/icon-picker";
@@ -29,6 +30,7 @@ import {
   createBudgetSchema,
   type BudgetFormValues,
 } from "@/lib/validation/budgets";
+import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { formatMonthTitle } from "@/lib/format";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
@@ -170,10 +172,12 @@ export function BudgetFormDialog({
 
   const categories = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return formData.categories;
-    return formData.categories.filter((category) =>
-      category.nome.toLowerCase().includes(query),
-    );
+    const visiveis = query
+      ? formData.categories.filter((category) =>
+          category.nome.toLowerCase().includes(query),
+        )
+      : formData.categories;
+    return listarCategoriasComPai(formData.categories, visiveis);
   }, [formData.categories, search]);
 
   async function submit(values: BudgetFormValues) {
@@ -428,7 +432,7 @@ export function BudgetFormDialog({
                     Nenhuma categoria de despesa encontrada.
                   </p>
                 ) : (
-                  categories.map((category) => {
+                  categories.map(({ categoria: category, pai }) => {
                     const checked = categoriaIds.includes(category.id);
                     const blocked =
                       Boolean(category.blockedBy) &&
@@ -444,7 +448,9 @@ export function BudgetFormDialog({
                         title={
                           blocked
                             ? `Já está no orçamento "${category.blockedBy}". Edite esse orçamento para liberar a categoria.`
-                            : undefined
+                            : pai
+                              ? `${pai.nome} · ${category.nome}`
+                              : undefined
                         }
                         onClick={() => {
                           const current = form.getValues("categoriaIds");
@@ -464,13 +470,22 @@ export function BudgetFormDialog({
                           blocked && "cursor-not-allowed opacity-50",
                         )}
                       >
-                        <CategoryIcon
-                          id={category.id}
-                          icon={category.icone}
-                          color={category.cor}
-                          className="h-9 w-9"
-                          iconClassName="h-4 w-4"
-                        />
+                        <span className="relative">
+                          <CategoryIcon
+                            id={category.id}
+                            icon={category.icone}
+                            color={category.cor}
+                            className="h-9 w-9"
+                            iconClassName="h-4 w-4"
+                          />
+                          {pai && (
+                            <ParentCategoryBadge
+                              parent={pai}
+                              size="sm"
+                              className="absolute -right-2 -top-1.5 shadow-sm"
+                            />
+                          )}
+                        </span>
                         <span className="line-clamp-2 text-xs leading-tight">
                           {category.nome}
                         </span>
@@ -495,10 +510,10 @@ export function BudgetFormDialog({
                 </p>
               )}
               {categories.some(
-                (category) =>
-                  category.blockedBy &&
-                  category.blockedByBudgetId !== budget?.id &&
-                  !categoriaIds.includes(category.id),
+                ({ categoria }) =>
+                  categoria.blockedBy &&
+                  categoria.blockedByBudgetId !== budget?.id &&
+                  !categoriaIds.includes(categoria.id),
               ) && (
                 <p className="text-xs text-muted-foreground">
                   Categorias acinzentadas já estão em outro orçamento ativo.

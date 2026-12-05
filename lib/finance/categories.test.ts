@@ -4,6 +4,7 @@ import {
   canDeleteCategory,
   canMoveCategoryToParent,
   isSystemCategory,
+  listarCategoriasComPai,
   resolveCategoryId,
   shouldBackfillCategory,
 } from "./categories";
@@ -94,5 +95,57 @@ describe("proteção das categorias de sistema", () => {
     expect(canMoveCategoryToParent(systemCategory, null)).toBe(true);
     expect(canMoveCategoryToParent(systemCategory, "outra")).toBe(false);
     expect(canMoveCategoryToParent(normalCategory, "outra")).toBe(true);
+  });
+});
+
+describe("ordem das categorias com subcategorias", () => {
+  const moradia = { id: "moradia", categoriaPaiId: null };
+  const aluguel = { id: "aluguel", categoriaPaiId: "moradia" };
+  const energia = { id: "energia", categoriaPaiId: "moradia" };
+  const mercado = { id: "mercado", categoriaPaiId: null };
+  const todas = [mercado, energia, moradia, aluguel];
+
+  it("coloca a subcategoria logo depois do pai e aponta o pai", () => {
+    expect(
+      listarCategoriasComPai(todas).map(({ categoria, pai }) => [
+        categoria.id,
+        pai?.id ?? null,
+      ]),
+    ).toEqual([
+      ["mercado", null],
+      ["moradia", null],
+      ["energia", "moradia"],
+      ["aluguel", "moradia"],
+    ]);
+  });
+
+  it("mantém a subcategoria quando o recorte não traz o pai visível", () => {
+    expect(
+      listarCategoriasComPai(todas, [aluguel]).map(({ categoria, pai }) => [
+        categoria.id,
+        pai?.id ?? null,
+      ]),
+    ).toEqual([["aluguel", "moradia"]]);
+  });
+
+  it("não repete categoria e preserva raízes sem filhos", () => {
+    const resultado = listarCategoriasComPai(todas, todas);
+    expect(resultado.map(({ categoria }) => categoria.id)).toEqual([
+      "mercado",
+      "moradia",
+      "energia",
+      "aluguel",
+    ]);
+    expect(resultado).toHaveLength(todas.length);
+  });
+
+  it("trata categoria órfã como raiz", () => {
+    const orfa = { id: "orfa", categoriaPaiId: "inexistente" };
+    expect(
+      listarCategoriasComPai([orfa]).map(({ categoria, pai }) => [
+        categoria.id,
+        pai,
+      ]),
+    ).toEqual([["orfa", null]]);
   });
 });

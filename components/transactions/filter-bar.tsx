@@ -1,13 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   CreditCard,
   Search,
   Shapes,
@@ -34,6 +33,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { CategoryIcon } from "@/components/category-icon";
+import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
 import { EntityTile } from "@/components/entity-tile";
 import type { TransactionFormData } from "@/lib/db/queries/transactions";
 import type { TransactionType } from "@/lib/db/schema";
@@ -43,6 +43,7 @@ import {
   type TransactionFilters,
   type TransactionStatusFilter,
 } from "@/lib/finance/filters";
+import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { cn } from "@/lib/utils";
 
 type FilterPatch = Partial<
@@ -302,45 +303,28 @@ function CategoryFilter({
   compact?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const activeCategories = useMemo(
     () => categories.filter((category) => !category.deletedAt),
     [categories],
   );
   const query = search.trim().toLowerCase();
-  const roots = activeCategories.filter(
-    (category) => !category.categoriaPaiId,
-  );
-  const filtered = activeCategories.filter(
+  const visiveis = activeCategories.filter(
     (category) => !query || category.nome.toLowerCase().includes(query),
   );
-  const visible = query ? filtered : roots;
+  const itens = listarCategoriasComPai(activeCategories, visiveis);
 
-  function childrenOf(id: string) {
-    return activeCategories.filter(
-      (category) => category.categoriaPaiId === id,
-    );
-  }
-
-  function pick(category: TransactionFormData["categories"][number]) {
-    onChange(toggleId(selected, category.id));
-    if (!query && childrenOf(category.id).length > 0) {
-      setExpandedId((current) =>
-        current === category.id ? null : category.id,
-      );
-    }
-  }
-
-  function cell(category: TransactionFormData["categories"][number]) {
+  function cell(
+    entry: ReturnType<typeof listarCategoriasComPai<TransactionFormData["categories"][number]>>[number],
+  ) {
+    const { categoria: category, pai } = entry;
     const checked = selected.includes(category.id);
-    const hasChildren = childrenOf(category.id).length > 0;
     return (
       <button
         key={category.id}
         type="button"
-        onClick={() => pick(category)}
+        onClick={() => onChange(toggleId(selected, category.id))}
         aria-pressed={checked}
-        title={category.nome}
+        title={pai ? `${pai.nome} · ${category.nome}` : category.nome}
         className={cn(
           "relative flex min-h-[76px] w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border px-1 py-2 text-center transition-colors",
           checked
@@ -348,25 +332,25 @@ function CategoryFilter({
             : "border-border hover:border-primary/40 hover:bg-accent",
         )}
       >
-        <CategoryIcon
-          id={category.id}
-          icon={category.icone}
-          color={category.cor}
-          className="h-9 w-9"
-          iconClassName="h-4 w-4"
-        />
+        <span className="relative">
+          <CategoryIcon
+            id={category.id}
+            icon={category.icone}
+            color={category.cor}
+            className="h-9 w-9"
+            iconClassName="h-4 w-4"
+          />
+          {pai && (
+            <ParentCategoryBadge
+              parent={pai}
+              size="sm"
+              className="absolute -right-2 -top-1.5 shadow-sm"
+            />
+          )}
+        </span>
         <span className="w-full truncate text-xs leading-tight">
           {category.nome}
         </span>
-        {hasChildren && (
-          <ChevronRight
-            className={cn(
-              "absolute bottom-1 right-1 h-3 w-3 text-muted-foreground transition-transform",
-              expandedId === category.id && "rotate-90",
-            )}
-            aria-hidden="true"
-          />
-        )}
         {checked && (
           <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check className="h-2.5 w-2.5" />
@@ -396,30 +380,12 @@ function CategoryFilter({
           "sm:grid-cols-6",
         )}
       >
-        {visible.length === 0 ? (
+        {itens.length === 0 ? (
           <p className="col-span-full py-6 text-center text-sm text-muted-foreground">
             Nenhuma categoria encontrada.
           </p>
         ) : (
-          visible.map((category) => {
-            const children = !query ? childrenOf(category.id) : [];
-            const isOpen = expandedId === category.id && children.length > 0;
-            return (
-              <Fragment key={category.id}>
-                {cell(category)}
-                {isOpen && (
-                  <div className="col-span-full rounded-xl border border-border/70 bg-muted/20 p-2">
-                    <p className="mb-1.5 px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {category.nome}
-                    </p>
-                    <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-                      {children.map((child) => cell(child))}
-                    </div>
-                  </div>
-                )}
-              </Fragment>
-            );
-          })
+          itens.map((item) => cell(item))
         )}
       </div>
     </div>

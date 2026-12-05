@@ -56,6 +56,7 @@ import {
   type RecurrenceCandidate,
 } from "@/lib/finance/recurrence-detection";
 import { suggestCategoryIcon } from "@/lib/finance/category-icons";
+import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { findBankIconByName } from "@/lib/finance/bank-icons";
 import { ICON_MAP } from "@/lib/icons";
 
@@ -78,6 +79,7 @@ export type SpreadsheetImportOptions = {
     id: string;
     nome: string;
     tipo: "despesa" | "receita";
+    categoriaPaiId?: string | null;
   }>;
   tags: Array<{ id: string; nome: string }>;
 };
@@ -1879,8 +1881,7 @@ export function SpreadsheetImport({
                       const decision = categoryFor(category);
                       const matching = options.categories.filter(
                         (item) => item.tipo === category.tipo,
-                      );
-                      const SuggestedIcon =
+                      );                      const SuggestedIcon =
                         ICON_MAP[suggestCategoryIcon(category.nome, category.tipo)];
                       return (
                         <tr
@@ -1930,12 +1931,20 @@ export function SpreadsheetImport({
                             >
                               <option value="criar">Criar categoria</option>
                               <option value="ignorar">Ignorar categoria</option>
-                              {matching.map((item) => (
+                              {listarCategoriasComPai(
+                                matching.map((item) => ({
+                                  ...item,
+                                  categoriaPaiId:
+                                    item.categoriaPaiId ?? null,
+                                })),
+                              ).map(({ categoria: item, pai }) => (
                                 <option
                                   key={item.id}
                                   value={`existente:${item.id}`}
                                 >
-                                  Usar “{item.nome}”
+                                  {pai
+                                    ? `Usar “${pai.nome} · ${item.nome}”`
+                                    : `Usar “${item.nome}”`}
                                 </option>
                               ))}
                             </NativeSelect>

@@ -26,6 +26,7 @@ export default async function ForecastRoute() {
       nome: categoria.nome,
       icone: categoria.icone,
       cor: categoria.cor,
+      categoriaPaiId: categoria.categoriaPaiId,
     }));
 
   return (
