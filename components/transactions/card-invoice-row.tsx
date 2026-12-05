@@ -129,34 +129,15 @@ export function CardInvoiceRow({
                 <span className="truncate">{statusMeta.label}</span>
               )
             ) : (
-              <>
-                <EntityTile
-                  kind="cartao"
-                  entity={{
-                    id: event.cartaoId,
-                    nome: event.cartaoNome,
-                    cor: event.cartaoCor,
-                    icone: event.cartaoIcone,
-                  }}
-                  size="xxs"
-                  plain
-                  className="shrink-0"
-                />
-                <span className="truncate">{event.cartaoNome}</span>
-                {event.pago > 0 && event.restante > 0 && (
-                  <>
-                    <span aria-hidden="true" className="shrink-0">
-                      ·
-                    </span>
-                    <span className="truncate">
-                      restam{" "}
-                      <span className="tabular">
-                        {formatCurrency(event.restante)}
-                      </span>
-                    </span>
-                  </>
-                )}
-              </>
+              event.pago > 0 &&
+              event.restante > 0 && (
+                <span className="truncate">
+                  restam{" "}
+                  <span className="tabular">
+                    {formatCurrency(event.restante)}
+                  </span>
+                </span>
+              )
             )}
           </span>
         </span>

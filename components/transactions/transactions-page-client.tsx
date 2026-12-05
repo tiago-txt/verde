@@ -1261,7 +1261,10 @@ export function TransactionsPageClient({
 
           <Button
             type="button"
-            className="hidden h-11 lg:inline-flex"
+            className={cn(
+              "hidden h-11 lg:inline-flex",
+              visibleGroups.length === 0 && "lg:hidden",
+            )}
             onClick={openCreate}
             aria-label="Novo lançamento"
           >

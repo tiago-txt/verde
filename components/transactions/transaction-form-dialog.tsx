@@ -1681,64 +1681,80 @@ export function TransactionFormDialog({
                 </div>
               )}
 
-              {/* Descrição */}
-              <div className="space-y-2">
-                <FieldLabel htmlFor="transaction-descricao">Descrição</FieldLabel>
-                <div className="relative">
-                  <Input
-                    id="transaction-descricao"
-                    placeholder={
-                      tipo === "transferencia"
-                        ? "Transferência para poupança"
-                        : "Ex.: Mercado do mês"
-                    }
-                    autoComplete="off"
-                    aria-invalid={Boolean(formState.errors.descricao)}
-                    onFocus={() => setDescriptionOpen(true)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        !event.ctrlKey &&
-                        !event.metaKey &&
-                        descriptionOpen &&
-                        suggestions[0]
-                      ) {
-                        event.preventDefault();
-                        applySuggestion(suggestions[0]);
-                      }
-                    }}
-                    {...register("descricao", {
-                      onBlur: () =>
-                        window.setTimeout(() => setDescriptionOpen(false), 150),
-                    })}
-                  />
-                  {suggestionList}
-                </div>
-                <FieldError message={formState.errors.descricao?.message} />
-              </div>
-
-              {/* Data e Valor na mesma linha: os dois dados do topo. */}
-              <div className="grid gap-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+              {/* Desktop: campos completos. No mobile as linhas compactas acima
+                  já são os mesmos campos (um bloco por viewport, ids únicos). */}
+              {!isMobile && (
                 <div className="space-y-2">
-                  <div className="flex min-h-7 items-center">
-                    <FieldLabel htmlFor="transaction-data">Data</FieldLabel>
+                  <FieldLabel htmlFor="transaction-descricao">
+                    Descrição
+                  </FieldLabel>
+                  <div className="relative">
+                    <Input
+                      id="transaction-descricao"
+                      placeholder={
+                        tipo === "transferencia"
+                          ? "Transferência para poupança"
+                          : "Ex.: Mercado do mês"
+                      }
+                      autoComplete="off"
+                      aria-invalid={Boolean(formState.errors.descricao)}
+                      onFocus={() => setDescriptionOpen(true)}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "Enter" &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          descriptionOpen &&
+                          suggestions[0]
+                        ) {
+                          event.preventDefault();
+                          applySuggestion(suggestions[0]);
+                        }
+                      }}
+                      {...register("descricao", {
+                        onBlur: () =>
+                          window.setTimeout(
+                            () => setDescriptionOpen(false),
+                            150,
+                          ),
+                      })}
+                    />
+                    {suggestionList}
                   </div>
-                  <Controller
-                    control={control}
-                    name="data"
-                    render={({ field }) => (
-                      <DatePicker
-                        id="transaction-data"
-                        value={field.value}
-                        onChange={field.onChange}
-                        disabled={!canChangeDate}
-                        className="h-14 text-base tabular"
-                        aria-invalid={Boolean(formState.errors.data)}
-                      />
-                    )}
-                  />
-                  <FieldError message={formState.errors.data?.message} />
+                  <FieldError message={formState.errors.descricao?.message} />
                 </div>
+              )}
+
+              {/* Data e Valor na mesma linha: os dois dados do topo. No mobile a
+                  data já está na linha compacta acima. */}
+              <div
+                className={cn(
+                  "grid gap-6",
+                  !isMobile && "sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
+                )}
+              >
+                {!isMobile && (
+                  <div className="space-y-2">
+                    <div className="flex min-h-7 items-center">
+                      <FieldLabel htmlFor="transaction-data">Data</FieldLabel>
+                    </div>
+                    <Controller
+                      control={control}
+                      name="data"
+                      render={({ field }) => (
+                        <DatePicker
+                          id="transaction-data"
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={!canChangeDate}
+                          className="h-14 text-base tabular"
+                          aria-invalid={Boolean(formState.errors.data)}
+                        />
+                      )}
+                    />
+                    <FieldError message={formState.errors.data?.message} />
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <div className="flex min-h-7 items-center justify-between gap-2">
@@ -1750,40 +1766,45 @@ export function TransactionFormDialog({
                         Na fatura
                       </Badge>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setValue("pago", !pago, {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          })
-                        }
-                        disabled={paidLocked}
-                        aria-pressed={pago}
-                        title={
-                          paidLocked
-                            ? "O status é mantido ao editar vários lançamentos"
-                            : pago
-                              ? "Marcar como não pago"
-                              : "Marcar como pago"
-                        }
-                        className={cn(
-                          "inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
-                          pago
-                            ? "border-primary/40 bg-primary/10 text-primary"
-                            : "border-amber/40 bg-amber/10 text-amber",
-                        )}
-                      >
-                        {pago ? (
-                          <CheckCircle2
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {pago ? "Pago" : "A receber"}
-                      </button>
+                      !isMobile && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setValue("pago", !pago, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
+                          }
+                          disabled={paidLocked}
+                          aria-pressed={pago}
+                          title={
+                            paidLocked
+                              ? "O status é mantido ao editar vários lançamentos"
+                              : pago
+                                ? "Marcar como não pago"
+                                : "Marcar como pago"
+                          }
+                          className={cn(
+                            "inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                            pago
+                              ? "border-primary/40 bg-primary/10 text-primary"
+                              : "border-amber/40 bg-amber/10 text-amber",
+                          )}
+                        >
+                          {pago ? (
+                            <CheckCircle2
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Circle
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {pago ? "Pago" : "A receber"}
+                        </button>
+                      )
                     )}
                   </div>
                   <Controller
@@ -1876,117 +1897,138 @@ export function TransactionFormDialog({
                 </div>
               )}
 
-              {/* Conta/Cartão | Fatura — a fatura só existe com cartão. */}
-              {tipo === "transferencia" ? (
-                <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-                  <div className="space-y-2">
-                    <FieldLabel htmlFor="transaction-conta">Origem</FieldLabel>
-                    <Controller
-                      control={control}
-                      name="contaId"
-                      render={({ field }) => (
-                        <SourceSelect
-                          id="transaction-conta"
-                          value={field.value ? `conta:${field.value}` : ""}
-                          onChange={(next) => {
-                            setAccountTouched(true);
-                            field.onChange(next.slice("conta:".length) || null);
-                          }}
-                          accounts={formData.accounts}
-                          cards={[]}
-                          accountsOnly
-                          title="Conta de origem"
-                          aria-invalid={Boolean(formState.errors.contaId)}
-                        />
-                      )}
-                    />
-                    <FieldError message={formState.errors.contaId?.message} />
-                  </div>
-
-                  <ArrowRight
-                    className="mb-3 h-4 w-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-
-                  <div className="space-y-2">
-                    <FieldLabel htmlFor="transaction-destino">
-                      Destino
-                    </FieldLabel>
-                    <Controller
-                      control={control}
-                      name="contaDestinoId"
-                      render={({ field }) => (
-                        <SourceSelect
-                          id="transaction-destino"
-                          value={field.value ? `conta:${field.value}` : ""}
-                          onChange={(next) =>
-                            field.onChange(next.slice("conta:".length) || null)
-                          }
-                          accounts={formData.accounts}
-                          cards={[]}
-                          accountsOnly
-                          excludeAccountId={contaId}
-                          title="Conta de destino"
-                          placeholder="Selecione"
-                          aria-invalid={Boolean(
-                            formState.errors.contaDestinoId,
+              {/* Conta/Cartão | Fatura — a fatura só existe com cartão e não é
+                  repetida nas linhas compactas do mobile. */}
+              {tipo === "transferencia"
+                ? !isMobile && (
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+                      <div className="space-y-2">
+                        <FieldLabel htmlFor="transaction-conta">
+                          Origem
+                        </FieldLabel>
+                        <Controller
+                          control={control}
+                          name="contaId"
+                          render={({ field }) => (
+                            <SourceSelect
+                              id="transaction-conta"
+                              value={field.value ? `conta:${field.value}` : ""}
+                              onChange={(next) => {
+                                setAccountTouched(true);
+                                field.onChange(
+                                  next.slice("conta:".length) || null,
+                                );
+                              }}
+                              accounts={formData.accounts}
+                              cards={[]}
+                              accountsOnly
+                              title="Conta de origem"
+                              aria-invalid={Boolean(formState.errors.contaId)}
+                            />
                           )}
                         />
-                      )}
-                    />
-                    <FieldError
-                      message={formState.errors.contaDestinoId?.message}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="grid gap-6 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <FieldLabel htmlFor="transaction-conta">
-                      {isCard ? "Cartão" : "Conta"}
-                    </FieldLabel>
-                    <SourceSelect
-                      id="transaction-conta"
-                      value={
-                        cartaoId
-                          ? `cartao:${cartaoId}`
-                          : contaId
-                            ? `conta:${contaId}`
-                            : ""
-                      }
-                      aria-invalid={Boolean(
-                        formState.errors.contaId || formState.errors.cartaoId,
-                      )}
-                      onChange={handleSourceChange}
-                      accounts={formData.accounts}
-                      cards={formData.cards}
-                      emptyLabel="Nenhuma conta ou cartão"
-                    />
-                    <FieldError message={formState.errors.contaId?.message} />
-                    <FieldError message={formState.errors.cartaoId?.message} />
-                  </div>
-
-                  <div className="space-y-2 sm:contents">
-                    <Controller
-                      control={control}
-                      name="categoriaId"
-                      render={({ field }) => (
-                        <CategorySelect
-                          id="transaction-categoria"
-                          inline
-                          inlineLarguraTotal
-                          label="Categoria"
-                          options={categoryOptions}
-                          value={field.value}
-                          onChange={field.onChange}
-                          disabled={formState.isSubmitting}
+                        <FieldError
+                          message={formState.errors.contaId?.message}
                         />
-                      )}
-                    />
-                    <FieldError
-                      message={formState.errors.categoriaId?.message}
-                    />
-                  </div>
+                      </div>
+
+                      <ArrowRight
+                        className="mb-3 h-4 w-4 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+
+                      <div className="space-y-2">
+                        <FieldLabel htmlFor="transaction-destino">
+                          Destino
+                        </FieldLabel>
+                        <Controller
+                          control={control}
+                          name="contaDestinoId"
+                          render={({ field }) => (
+                            <SourceSelect
+                              id="transaction-destino"
+                              value={field.value ? `conta:${field.value}` : ""}
+                              onChange={(next) =>
+                                field.onChange(
+                                  next.slice("conta:".length) || null,
+                                )
+                              }
+                              accounts={formData.accounts}
+                              cards={[]}
+                              accountsOnly
+                              excludeAccountId={contaId}
+                              title="Conta de destino"
+                              placeholder="Selecione"
+                              aria-invalid={Boolean(
+                                formState.errors.contaDestinoId,
+                              )}
+                            />
+                          )}
+                        />
+                        <FieldError
+                          message={formState.errors.contaDestinoId?.message}
+                        />
+                      </div>
+                    </div>
+                  )
+                : null}
+
+              {/* Conta/Categoria (desktop) e a fatura (também no mobile). */}
+              {tipo !== "transferencia" && (
+                <div className="grid gap-6 sm:grid-cols-2">
+                  {!isMobile && (
+                    <div className="space-y-2">
+                      <FieldLabel htmlFor="transaction-conta">
+                        {isCard ? "Cartão" : "Conta"}
+                      </FieldLabel>
+                      <SourceSelect
+                        id="transaction-conta"
+                        value={
+                          cartaoId
+                            ? `cartao:${cartaoId}`
+                            : contaId
+                              ? `conta:${contaId}`
+                              : ""
+                        }
+                        aria-invalid={Boolean(
+                          formState.errors.contaId ||
+                            formState.errors.cartaoId,
+                        )}
+                        onChange={handleSourceChange}
+                        accounts={formData.accounts}
+                        cards={formData.cards}
+                        emptyLabel="Nenhuma conta ou cartão"
+                      />
+                      <FieldError message={formState.errors.contaId?.message} />
+                      <FieldError
+                        message={formState.errors.cartaoId?.message}
+                      />
+                    </div>
+                  )}
+
+                  {!isMobile && (
+                    <div className="space-y-2 sm:contents">
+                      <Controller
+                        control={control}
+                        name="categoriaId"
+                        render={({ field }) => (
+                          <CategorySelect
+                            id="transaction-categoria"
+                            inline
+                            inlineLarguraTotal
+                            label="Categoria"
+                            options={categoryOptions}
+                            value={field.value}
+                            onChange={field.onChange}
+                            disabled={formState.isSubmitting}
+                          />
+                        )}
+                      />
+                      <FieldError
+                        message={formState.errors.categoriaId?.message}
+                      />
+                    </div>
+                  )}
 
                   {isCard && selectedCard && cardInvoiceKey && (
                     <div className="space-y-2 sm:col-start-1">

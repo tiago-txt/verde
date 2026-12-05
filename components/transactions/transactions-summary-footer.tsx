@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MonthSummaryWithBudgets } from "@/lib/finance/budgets";
+import { toneForAmount } from "@/lib/design/amount-tone";
 import {
   buildFooterBreakdown,
   buildFooterSummary,
@@ -36,9 +37,15 @@ type TransactionsSummaryFooterProps = {
   result: ResultSummary;
 };
 
-/** Fechamento: de zero para cima é verde, abaixo de zero é vermelho. */
-function closingTone(value: number): string {
-  return value >= 0 ? "text-success" : "text-destructive";
+/**
+ * Fechamento: positivo é verde, negativo é vermelho e zero fica neutro
+ * (valor vazio não ganha cor semântica).
+ */
+function closingTone(value: number): string | undefined {
+  const tone = toneForAmount(value);
+  if (tone === "positive") return "text-success";
+  if (tone === "negative") return "text-destructive";
+  return undefined;
 }
 
 const plainNumber = new Intl.NumberFormat("pt-BR", {
@@ -343,34 +350,37 @@ export function TransactionsSummaryFooter({
           </div>
         )}
         <div className="flex h-[52px] items-center gap-2 pl-4 pr-2">
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
-            <div className="min-w-0 text-right">
-              <p className="text-xs leading-tight text-muted-foreground">
-                Saldo
-              </p>
-              <p
-                className={cn(
-                  "tabular truncate text-sm font-semibold leading-tight tracking-tight min-[380px]:text-base",
-                  closingTone(values.saldo),
-                )}
-              >
-                {formatCurrency(values.saldo)}
-              </p>
+          {!expanded && (
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+              <div className="min-w-0 text-right">
+                <p className="text-xs leading-tight text-muted-foreground">
+                  Saldo
+                </p>
+                <p
+                  className={cn(
+                    "tabular truncate text-sm font-semibold leading-tight tracking-tight min-[380px]:text-base",
+                    closingTone(values.saldo),
+                  )}
+                >
+                  {formatCurrency(values.saldo)}
+                </p>
+              </div>
+              <div className="min-w-0 text-right">
+                <p className="text-xs leading-tight text-muted-foreground">
+                  Previsto
+                </p>
+                <p
+                  className={cn(
+                    "tabular truncate text-sm font-semibold leading-tight tracking-tight min-[380px]:text-base",
+                    closingTone(values.previsto),
+                  )}
+                >
+                  {formatCurrency(values.previsto)}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 text-right">
-              <p className="text-xs leading-tight text-muted-foreground">
-                Previsto
-              </p>
-              <p
-                className={cn(
-                  "tabular truncate text-sm font-semibold leading-tight tracking-tight min-[380px]:text-base",
-                  closingTone(values.previsto),
-                )}
-              >
-                {formatCurrency(values.previsto)}
-              </p>
-            </div>
-          </div>
+          )}
+          {expanded && <span className="min-w-0 flex-1" />}
           <Button
             type="button"
             variant="ghost"
