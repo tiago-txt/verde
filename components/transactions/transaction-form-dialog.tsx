@@ -15,7 +15,6 @@ import {
   CopyPlus,
   CreditCard,
   Loader2,
-  Paperclip,
   PencilLine,
   Plus,
   Repeat,
@@ -42,7 +41,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { CategorySelect } from "./category-select";
@@ -415,8 +413,16 @@ export function TransactionFormDialog({
     ),
   });
 
-  const { register, control, handleSubmit, reset, watch, setValue, formState } =
-    form;
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    getValues,
+    formState,
+  } = form;
 
   const tipo = watch("tipo");
   const repeticao = watch("repeticao");
@@ -476,6 +482,18 @@ export function TransactionFormDialog({
         restante: budgetHint.restante,
       }))
     : null;
+  /**
+   * Orçamento realmente resolvido para este lançamento: escolha manual ou
+   * sugestão da categoria. `rateioOptions` não serve aqui — ele cai para todos
+   * os orçamentos ativos e anunciaria um orçamento que nada vai consumir.
+   * "Sem orçamento" explícito zera a resolução: nada é consumido.
+   */
+  const orcamentoResolvido: BudgetOption | null = orcamentoIgnorado
+    ? null
+    : orcamentoId
+      ? (budgetOptions.find((budget) => budget.id === orcamentoId) ??
+        sugeridoOption)
+      : sugeridoOption;
   /** Um ciclo com orçamento, para o estado vazio oferecer a ação. */
   const cicloComOrcamento: number | null =
     [-1, 0, 1].find(
@@ -555,6 +573,21 @@ export function TransactionFormDialog({
   const isGrouped = isFixed || isInstallment;
   const showInvoicePicker =
     !fixedSeries && (!isInstallment || (transaction?.parcelaAtual ?? 1) <= 1);
+  /**
+   * A data escolhida passou do dia de fechamento do cartão? Só nesse caso vale
+   * avisar: a compra entra na fatura seguinte à que o usuário talvez espere.
+   * A fatura sugerida é a mesma que `faturaDaCompra` já calcula.
+   */
+  const passouDoFechamento = Boolean(
+    selectedCard &&
+      showInvoicePicker &&
+      selectedCard.diaFechamento >= 1 &&
+      Number(data.slice(8, 10)) > selectedCard.diaFechamento &&
+      cardInvoiceDates &&
+      cardInvoiceKey,
+  );
+  const sugestaoFatura = passouDoFechamento ? cardInvoiceKey : null;
+  const faturaManual = Boolean(faturaChaveOverride);
   const isConversion =
     mode === "edit" &&
     ((isFixed && repeticao === "parcelada") ||
@@ -646,6 +679,10 @@ export function TransactionFormDialog({
    * Sem orçamento no ciclo da data: o lançamento começa sem orçamento (não há
    * o que consumir), mas isso é um estado derivado — se outro ciclo tem
    * orçamento, a UI oferece a ação. Só vale para o carregamento inicial.
+   *
+   * Depois de aplicar, o valor entra na base do formulário: o padrão vem do
+   * sistema, então não pode contar como "alteração do usuário" na confirmação
+   * de descarte. Se o usuário já mexeu em algo, não toca em nada.
    */
   const padraoAplicadoRef = useRef(false);
   useEffect(() => {
@@ -655,7 +692,9 @@ export function TransactionFormDialog({
     padraoAplicadoRef.current = true;
     if (!deveComecarSemOrcamento(ciclosDisponiveis)) return;
     if (orcamentoIgnorado || orcamentoId || orcamentoRateio.length > 0) return;
+    if (formState.isDirty) return;
     setValue("orcamentoIgnorado", true, { shouldDirty: false });
+    reset(getValues());
   }, [
     open,
     ciclosDisponiveis,
@@ -663,6 +702,9 @@ export function TransactionFormDialog({
     orcamentoId,
     orcamentoRateio,
     setValue,
+    reset,
+    getValues,
+    formState.isDirty,
   ]);
 
   /**
@@ -1370,9 +1412,14 @@ export function TransactionFormDialog({
               </div>
             </div>
           ) : (
-            <div className={cn("flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 sm:flex-nowrap sm:gap-3 sm:px-5 sm:py-3", headerTone)}>
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 text-white sm:flex-nowrap sm:gap-3 sm:px-5 sm:py-3",
+                headerTone,
+              )}
+            >
               <DialogHeader className="min-w-0 flex-1">
-                <DialogTitle className="text-base sm:text-lg">
+                <DialogTitle className="text-base">
                   {mode === "edit" ? "Editar lançamento" : "Novo lançamento"}
                 </DialogTitle>
                 {mode === "edit" && isGrouped && (
@@ -1413,10 +1460,7 @@ export function TransactionFormDialog({
                     ))}
                 </div>
               ) : (
-                <Badge
-                  variant={TYPE_BADGE[tipo]}
-                  className="order-3 sm:order-2"
-                >
+                <Badge variant={TYPE_BADGE[tipo]} className="order-3 sm:order-2">
                   {TYPE_LABELS[tipo]}
                 </Badge>
               )}
@@ -1433,13 +1477,17 @@ export function TransactionFormDialog({
           )}
 
           <div
-            className="flex-1 overflow-y-auto p-4 sm:p-5"
+            className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
             onPointerDownCapture={() => setKeypadOpen(false)}
           >
-            <FormError message={serverError} />
+            {serverError && (
+              <div className="mb-4">
+                <FormError message={serverError} />
+              </div>
+            )}
 
             {!hasAccounts && (
-              <div className="mb-3 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning">
+              <div className="mb-4 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning">
                 Cadastre uma conta antes de lançar.{" "}
                 <Link href="/contas" className="font-medium underline">
                   Criar conta
@@ -1447,7 +1495,7 @@ export function TransactionFormDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+            <div className="space-y-6">
               {isMobile && (
                 <div className="col-span-full divide-y divide-border">
                   <div className="flex min-h-14 items-center gap-3 py-1">
@@ -1608,6 +1656,7 @@ export function TransactionFormDialog({
                         <CategorySelect
                           id="transaction-categoria"
                           rowMode={{ icon: Tag, label: "Categoria" }}
+                          inline
                           options={categoryOptions}
                           value={field.value}
                           onChange={field.onChange}
@@ -1632,76 +1681,48 @@ export function TransactionFormDialog({
                 </div>
               )}
 
-              {!isMobile && (
-                <div className="col-span-2 space-y-1 sm:col-span-6">
-                  <FieldLabel htmlFor="transaction-descricao">
-                    Descrição
-                  </FieldLabel>
-                  <div className="relative">
-                    <Input
-                      id="transaction-descricao"
-                      placeholder={
-                        tipo === "transferencia"
-                          ? "Transferência para poupança"
-                          : "Ex.: Mercado do mês"
+              {/* Descrição */}
+              <div className="space-y-2">
+                <FieldLabel htmlFor="transaction-descricao">Descrição</FieldLabel>
+                <div className="relative">
+                  <Input
+                    id="transaction-descricao"
+                    placeholder={
+                      tipo === "transferencia"
+                        ? "Transferência para poupança"
+                        : "Ex.: Mercado do mês"
+                    }
+                    autoComplete="off"
+                    aria-invalid={Boolean(formState.errors.descricao)}
+                    onFocus={() => setDescriptionOpen(true)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        descriptionOpen &&
+                        suggestions[0]
+                      ) {
+                        event.preventDefault();
+                        applySuggestion(suggestions[0]);
                       }
-                      autoComplete="off"
-                      aria-invalid={Boolean(formState.errors.descricao)}
-                      onFocus={() => setDescriptionOpen(true)}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key === "Enter" &&
-                          !event.ctrlKey &&
-                          !event.metaKey &&
-                          descriptionOpen &&
-                          suggestions[0]
-                        ) {
-                          event.preventDefault();
-                          applySuggestion(suggestions[0]);
-                        }
-                      }}
-                      {...register("descricao", {
-                        onBlur: () =>
-                          window.setTimeout(
-                            () => setDescriptionOpen(false),
-                            150,
-                          ),
-                      })}
-                    />
-
-                    {suggestionList}
-                  </div>
-                  <FieldError message={formState.errors.descricao?.message} />
-                </div>
-              )}
-
-              {!isMobile && (
-                <div className="col-span-1 space-y-1 sm:col-span-2">
-                  <FieldLabel htmlFor="transaction-valor">
-                    {isInstallment ? "Valor da parcela" : "Valor"}
-                  </FieldLabel>
-                  <Controller
-                    control={control}
-                    name="valor"
-                    render={({ field }) => (
-                      <CurrencyInput
-                        id="transaction-valor"
-                        value={field.value}
-                        onChange={field.onChange}
-                        large
-                        autoFocus
-                        className="border-2 border-primary-fill shadow-[0_0_12px_hsl(var(--primary)/.2)] focus-within:shadow-[0_0_18px_hsl(var(--primary)/.35)]"
-                        aria-invalid={Boolean(formState.errors.valor)}
-                      />
-                    )}
+                    }}
+                    {...register("descricao", {
+                      onBlur: () =>
+                        window.setTimeout(() => setDescriptionOpen(false), 150),
+                    })}
                   />
-                  <FieldError message={formState.errors.valor?.message} />
+                  {suggestionList}
                 </div>
-              )}
+                <FieldError message={formState.errors.descricao?.message} />
+              </div>
 
-              {!isMobile && (
-                <div className="col-span-1 space-y-1 sm:col-span-2">
-                  <FieldLabel htmlFor="transaction-data">Data</FieldLabel>
+              {/* Data e Valor na mesma linha: os dois dados do topo. */}
+              <div className="grid gap-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+                <div className="space-y-2">
+                  <div className="flex min-h-7 items-center">
+                    <FieldLabel htmlFor="transaction-data">Data</FieldLabel>
+                  </div>
                   <Controller
                     control={control}
                     name="data"
@@ -1711,48 +1732,154 @@ export function TransactionFormDialog({
                         value={field.value}
                         onChange={field.onChange}
                         disabled={!canChangeDate}
+                        className="h-14 text-base tabular"
                         aria-invalid={Boolean(formState.errors.data)}
                       />
                     )}
                   />
                   <FieldError message={formState.errors.data?.message} />
                 </div>
-              )}
 
-              {!isCard && !isMobile && (
-                <div className="col-span-2 space-y-1 sm:col-span-2">
-                  <FieldLabel htmlFor="transaction-pago">Pago</FieldLabel>
-                  <div
-                    className="flex h-14 items-center justify-between gap-2 rounded-md border border-border px-3"
-                    title={
-                      paidLocked
-                        ? "O status é mantido ao editar vários lançamentos"
-                        : undefined
-                    }
-                  >
-                    <span className="text-sm font-medium">
-                      {pago ? "Pago" : "Não pago"}
-                    </span>
-                    <Controller
-                      control={control}
-                      name="pago"
-                      render={({ field }) => (
-                        <Switch
-                          id="transaction-pago"
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          disabled={paidLocked}
-                        />
+                <div className="space-y-2">
+                  <div className="flex min-h-7 items-center justify-between gap-2">
+                    <FieldLabel htmlFor="transaction-valor">
+                      {isInstallment ? "Valor da parcela" : "Valor"}
+                    </FieldLabel>
+                    {isCard ? (
+                      <Badge variant="secondary" className="shrink-0">
+                        Na fatura
+                      </Badge>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setValue("pago", !pago, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                        disabled={paidLocked}
+                        aria-pressed={pago}
+                        title={
+                          paidLocked
+                            ? "O status é mantido ao editar vários lançamentos"
+                            : pago
+                              ? "Marcar como não pago"
+                              : "Marcar como pago"
+                        }
+                        className={cn(
+                          "inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                          pago
+                            ? "border-primary/40 bg-primary/10 text-primary"
+                            : "border-amber/40 bg-amber/10 text-amber",
+                        )}
+                      >
+                        {pago ? (
+                          <CheckCircle2
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Circle className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {pago ? "Pago" : "A receber"}
+                      </button>
+                    )}
+                  </div>
+                  <Controller
+                    control={control}
+                    name="valor"
+                    render={({ field }) => (
+                      <CurrencyInput
+                        id="transaction-valor"
+                        value={field.value}
+                        onChange={field.onChange}
+                        autoFocus
+                        className="h-14 !text-4xl font-semibold"
+                        aria-invalid={Boolean(formState.errors.valor)}
+                      />
+                    )}
+                  />
+                  <FieldError message={formState.errors.valor?.message} />
+                </div>
+              </div>
+
+              {/* Alerta de previsão */}
+              {tipo !== "transferencia" &&
+                forecastHint?.temAlerta &&
+                forecastHint.periodo && (
+                <div
+                  aria-live="polite"
+                  className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-muted-foreground"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 space-y-1">
+                    <p>
+                      Com esta compra, seu saldo fica negativo a partir de{" "}
+                      <span className="font-medium text-destructive">
+                        {formatMonthShort(
+                          forecastHint.periodo.inicio.slice(0, 7),
+                        )}
+                      </span>
+                      {forecastHint.periodo.eventoInicial?.parcelaAtual &&
+                      (forecastHint.periodo.eventoInicial.parcelaTotal ?? 0) > 1
+                        ? ` (parcela ${forecastHint.periodo.eventoInicial.parcelaAtual}/${forecastHint.periodo.eventoInicial.parcelaTotal})`
+                        : ""}
+                      . Menor saldo:{" "}
+                      <span className="font-medium text-destructive">
+                        {formatCurrency(forecastHint.periodo.menorSaldo)}
+                      </span>
+                      .{" "}
+                      {forecastHint.periodo.recuperacao
+                        ? `Volta ao positivo em ${formatMonthShort(
+                            forecastHint.periodo.recuperacao.data.slice(0, 7),
+                          )} com ${forecastHint.periodo.recuperacao.descricao}.`
+                        : "Sem previsão de recuperação no horizonte."}
+                    </p>
+                    {forecastHint.maxParcela &&
+                      forecastHint.maxParcela.valorParcela > 0 && (
+                        <p className="flex flex-wrap items-center gap-1.5">
+                          <span>
+                            Para não ficar negativo, o máximo por parcela é{" "}
+                            <strong>
+                              {formatCurrency(
+                                forecastHint.maxParcela.valorParcela,
+                              )}
+                            </strong>
+                            .
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next =
+                                baseValor === "total"
+                                  ? forecastHint.maxParcela!.valorTotal
+                                  : forecastHint.maxParcela!.valorParcela;
+                              setValue("valor", next, {
+                                shouldValidate: true,
+                                shouldDirty: true,
+                              });
+                            }}
+                            className="min-h-11 rounded-md border border-primary/40 px-2 font-medium text-primary hover:bg-primary/10"
+                          >
+                            Usar{" "}
+                            {formatCurrency(
+                              forecastHint.maxParcela.valorParcela,
+                            )}
+                          </button>
+                        </p>
                       )}
-                    />
                   </div>
                 </div>
               )}
 
-              {!isMobile &&
-                (tipo === "transferencia" ? (
-                <div className="col-span-2 grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:col-span-6">
-                  <div className="space-y-1">
+              {/* Conta/Cartão | Fatura — a fatura só existe com cartão. */}
+              {tipo === "transferencia" ? (
+                <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+                  <div className="space-y-2">
                     <FieldLabel htmlFor="transaction-conta">Origem</FieldLabel>
                     <Controller
                       control={control}
@@ -1763,9 +1890,7 @@ export function TransactionFormDialog({
                           value={field.value ? `conta:${field.value}` : ""}
                           onChange={(next) => {
                             setAccountTouched(true);
-                            field.onChange(
-                              next.slice("conta:".length) || null,
-                            );
+                            field.onChange(next.slice("conta:".length) || null);
                           }}
                           accounts={formData.accounts}
                           cards={[]}
@@ -1783,7 +1908,7 @@ export function TransactionFormDialog({
                     aria-hidden="true"
                   />
 
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     <FieldLabel htmlFor="transaction-destino">
                       Destino
                     </FieldLabel>
@@ -1815,10 +1940,10 @@ export function TransactionFormDialog({
                   </div>
                 </div>
               ) : (
-                <>
-                  <div className="col-span-2 space-y-1 sm:col-span-3">
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <div className="space-y-2">
                     <FieldLabel htmlFor="transaction-conta">
-                      Conta/Cartão
+                      {isCard ? "Cartão" : "Conta"}
                     </FieldLabel>
                     <SourceSelect
                       id="transaction-conta"
@@ -1839,36 +1964,35 @@ export function TransactionFormDialog({
                     />
                     <FieldError message={formState.errors.contaId?.message} />
                     <FieldError message={formState.errors.cartaoId?.message} />
+                  </div>
 
-                    {selectedCard && cardInvoiceKey && cardInvoiceDates && (
-                      !showInvoicePicker ? (
-                        <p className="flex flex-wrap items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1.5 text-xs text-muted-foreground">
-                          <CreditCard
-                            className="h-3.5 w-3.5 shrink-0"
-                            style={{ color: selectedCard.cor }}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            Fatura de{" "}
-                            {formatMonthTitle(effectiveInvoiceKey ?? cardInvoiceKey)}{" "}
-                            · vence{" "}
-                            {formatDate(
-                              (
-                                effectiveInvoiceDates ?? cardInvoiceDates
-                              ).vencimento,
-                            ).slice(0, 5)}
-                          </span>
-                          {tipo === "receita" && (
-                            <Badge variant="success" className="px-1.5 py-0 text-xs">
-                              Estorno/crédito
-                            </Badge>
-                          )}
-                        </p>
-                      ) : (
-                        <div className="space-y-1">
-                          <FieldLabel htmlFor="transaction-fatura">
-                            Fatura
-                          </FieldLabel>
+                  <div className="space-y-2 sm:contents">
+                    <Controller
+                      control={control}
+                      name="categoriaId"
+                      render={({ field }) => (
+                        <CategorySelect
+                          id="transaction-categoria"
+                          inline
+                          inlineLarguraTotal
+                          label="Categoria"
+                          options={categoryOptions}
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={formState.isSubmitting}
+                        />
+                      )}
+                    />
+                    <FieldError
+                      message={formState.errors.categoriaId?.message}
+                    />
+                  </div>
+
+                  {isCard && selectedCard && cardInvoiceKey && (
+                    <div className="space-y-2 sm:col-start-1">
+                      <FieldLabel htmlFor="transaction-fatura">Fatura</FieldLabel>
+                      {showInvoicePicker ? (
+                        <>
                           <NativeSelect
                             id="transaction-fatura"
                             value={effectiveInvoiceKey ?? cardInvoiceKey}
@@ -1894,186 +2018,122 @@ export function TransactionFormDialog({
                               );
                             })}
                           </NativeSelect>
-                          <p className="text-xs text-muted-foreground">
-                            O cartão pode processar a compra depois do
-                            fechamento; escolha a fatura correta.
-                          </p>
-                          {tipo === "receita" && (
-                            <Badge variant="success" className="px-1.5 py-0 text-xs">
-                              Estorno/crédito
-                            </Badge>
-                          )}
-                        </div>
-                      )
-                    )}
-                  </div>
-
-                  <div className="col-span-2 space-y-1 sm:col-span-3">
-                    <FieldLabel htmlFor="transaction-categoria">
-                      Categoria
-                    </FieldLabel>
-                    <Controller
-                      control={control}
-                      name="categoriaId"
-                      render={({ field }) => (
-                        <CategorySelect
-                          id="transaction-categoria"
-                          options={categoryOptions}
-                          value={field.value}
-                          onChange={field.onChange}
-                          disabled={formState.isSubmitting}
-                        />
-                      )}
-                    />
-                    <FieldError
-                      message={formState.errors.categoriaId?.message}
-                    />
-                    {forecastHint?.temAlerta && forecastHint.periodo && (
-                      <div
-                        aria-live="polite"
-                        className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-muted-foreground"
-                      >
-                        <AlertTriangle
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0 space-y-1">
-                          <p>
-                            Com esta compra, seu saldo fica negativo a partir de{" "}
-                            <span className="font-medium text-destructive">
-                              {formatMonthShort(
-                                forecastHint.periodo.inicio.slice(0, 7),
-                              )}
-                            </span>
-                            {forecastHint.periodo.eventoInicial?.parcelaAtual &&
-                            (forecastHint.periodo.eventoInicial.parcelaTotal ?? 0) > 1
-                              ? ` (parcela ${forecastHint.periodo.eventoInicial.parcelaAtual}/${forecastHint.periodo.eventoInicial.parcelaTotal})`
-                              : ""}
-                            . Menor saldo:{" "}
-                            <span className="font-medium text-destructive">
-                              {formatCurrency(forecastHint.periodo.menorSaldo)}
-                            </span>
-                            .{" "}
-                            {forecastHint.periodo.recuperacao
-                              ? `Volta ao positivo em ${formatMonthShort(
-                                  forecastHint.periodo.recuperacao.data.slice(0, 7),
-                                )} com ${forecastHint.periodo.recuperacao.descricao}.`
-                              : "Sem previsão de recuperação no horizonte."}
-                          </p>
-                          {forecastHint.maxParcela &&
-                            forecastHint.maxParcela.valorParcela > 0 && (
-                              <p className="flex flex-wrap items-center gap-1.5">
-                                <span>
-                                  Para não ficar negativo, o máximo por parcela é{" "}
-                                  <strong>
-                                    {formatCurrency(
-                                      forecastHint.maxParcela.valorParcela,
-                                    )}
-                                  </strong>
-                                  .
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next =
-                                      baseValor === "total"
-                                        ? forecastHint.maxParcela!.valorTotal
-                                        : forecastHint.maxParcela!.valorParcela;
-                                    setValue("valor", next, {
-                                      shouldValidate: true,
+                          {passouDoFechamento && !faturaManual && (
+                            <p className="text-xs text-amber">
+                              Passou do fechamento (dia{" "}
+                              {selectedCard.diaFechamento}). Sugerimos{" "}
+                              {formatMonthTitle(sugestaoFatura ?? "")}.{" "}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setValue(
+                                    "faturaChaveOverride",
+                                    sugestaoFatura,
+                                    {
                                       shouldDirty: true,
-                                    });
-                                  }}
-                                  className="min-h-12 rounded-md border border-primary/40 px-2 font-medium text-primary hover:bg-primary/10 sm:min-h-8"
-                                >
-                                  Usar{" "}
-                                  {formatCurrency(
-                                    forecastHint.maxParcela.valorParcela,
-                                  )}
-                                </button>
-                              </p>
-                            )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </>
-              ))}
+                                      shouldValidate: true,
+                                    },
+                                  )
+                                }
+                                className="min-h-11 font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                Usar
+                              </button>
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="flex h-12 items-center gap-1.5 rounded-xl border border-border bg-muted/30 px-3 text-xs text-muted-foreground">
+                          <CreditCard
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: selectedCard.cor }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {formatMonthTitle(
+                              effectiveInvoiceKey ?? cardInvoiceKey,
+                            )}{" "}
+                            · vence{" "}
+                            {formatDate(
+                              (effectiveInvoiceDates ?? cardInvoiceDates)!
+                                .vencimento,
+                            ).slice(0, 5)}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
-              <div
-                className={cn(
-                  "col-span-2 flex min-w-0 items-center gap-2 pb-0.5 sm:col-span-6",
-                  isMobile ? "overflow-x-auto pb-1" : "flex-wrap",
-                )}
-              >
-                <AdvancedChip
-                  icon={Repeat}
-                  label={repetitionChipLabel}
-                  active={
-                    (mode === "edit" && isGrouped) || repeticao !== "nenhuma"
-                  }
-                  open={activeChip === "repetir"}
-                  onClick={() => toggleChip("repetir")}
-                  title={
-                    mode === "edit"
-                      ? "Alterar a repetição ou o parcelamento"
-                      : "Repetir"
-                  }
-                />
-                <AdvancedChip
-                  icon={Target}
-                  label={
-                    temRateio
-                      ? `Dividido · ${orcamentoRateio.length}`
-                      : orcamentoIgnorado
-                        ? "Sem orçamento"
-                        : orcamentoDeslocamento === 1 && budgetHint
-                          ? "Próximo ciclo"
-                          : orcamentoDeslocamento === -1 && budgetHint
-                            ? "Ciclo anterior"
+              {/* Mais opções: chips de mesma natureza, sem item inativo. */}
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Mais opções
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <AdvancedChip
+                    icon={Repeat}
+                    label={repetitionChipLabel}
+                    active={
+                      (mode === "edit" && isGrouped) || repeticao !== "nenhuma"
+                    }
+                    open={activeChip === "repetir"}
+                    onClick={() => toggleChip("repetir")}
+                    title={
+                      mode === "edit"
+                        ? "Alterar a repetição ou o parcelamento"
+                        : "Repetir"
+                    }
+                  />
+                  <AdvancedChip
+                    icon={Target}
+                    label={
+                      temRateio
+                        ? `Dividido · ${orcamentoRateio.length}`
+                        : orcamentoIgnorado
+                          ? "Sem orçamento"
+                          : orcamentoResolvido
+                            ? `Orçamento: ${orcamentoResolvido.nome}`
                             : "Orçamento"
-                  }
-                  active={
-                    temRateio ||
-                    orcamentoIgnorado ||
-                    orcamentoDeslocamento !== 0
-                  }
-                  open={activeChip === "orcamento"}
-                  onClick={() => toggleChip("orcamento")}
-                  dot={
-                    temRateio ||
-                    orcamentoIgnorado ||
-                    (orcamentoDeslocamento !== 0 &&
-                      cicloTemOrcamento(ciclosDisponiveis, 0))
-                  }
-                  title="Ciclo e orçamento desta compra"
-                />
-                <AdvancedChip
-                  icon={StickyNote}
-                  label="Obs."
-                  active={obsHasValue}
-                  open={activeChip === "obs"}
-                  onClick={() => toggleChip("obs")}
-                  dot={obsHasValue}
-                  title="Observação"
-                />
-                <AdvancedChip
-                  icon={TagsIcon}
-                  label={tagsHasValue ? `${tagIds.length} tags` : "Tags"}
-                  active={tagsHasValue}
-                  open={activeChip === "tags"}
-                  onClick={() => toggleChip("tags")}
-                  title="Tags"
-                />
-                <AdvancedChip
-                  icon={Paperclip}
-                  label="Anexo · em breve"
-                  disabled
-                  title="Anexo (em breve)"
-                />
+                    }
+                    active={
+                      temRateio ||
+                      Boolean(orcamentoResolvido) ||
+                      orcamentoDeslocamento !== 0
+                    }
+                    open={activeChip === "orcamento"}
+                    onClick={() => toggleChip("orcamento")}
+                    dot={
+                      temRateio ||
+                      Boolean(orcamentoResolvido) ||
+                      (orcamentoDeslocamento !== 0 &&
+                        cicloTemOrcamento(ciclosDisponiveis, 0))
+                    }
+                    title="Ciclo e orçamento desta compra"
+                  />
+                  <AdvancedChip
+                    icon={StickyNote}
+                    label="Obs."
+                    active={obsHasValue}
+                    open={activeChip === "obs"}
+                    onClick={() => toggleChip("obs")}
+                    dot={obsHasValue}
+                    title="Observação"
+                  />
+                  <AdvancedChip
+                    icon={TagsIcon}
+                    label={tagsHasValue ? `${tagIds.length} tags` : "Tags"}
+                    active={tagsHasValue}
+                    open={activeChip === "tags"}
+                    onClick={() => toggleChip("tags")}
+                    dot={tagsHasValue}
+                    title="Tags"
+                  />
+                </div>
               </div>
 
-              <div className="col-span-2 sm:col-span-6">
+              <div>
                 <Accordion open={activeChip === "orcamento"}>
                   <BudgetPicker
                     ciclos={ciclos}
@@ -2087,7 +2147,9 @@ export function TransactionFormDialog({
                         shouldDirty: true,
                       });
                     }}
-                    options={budgetOptions.length > 0 ? budgetOptions : rateioOptions}
+                    options={
+                      budgetOptions.length > 0 ? budgetOptions : rateioOptions
+                    }
                     escolhidoId={orcamentoId ?? null}
                     onEscolher={(budgetId) => {
                       setValue("orcamentoIgnorado", false, {
@@ -2155,10 +2217,8 @@ export function TransactionFormDialog({
                     acaoOutroCiclo={rotuloCicloComOrcamento}
                   />
                 </Accordion>
-              </div>
-
-              <div className="col-span-2 sm:col-span-6">
                 <Accordion open={activeChip === "repetir"}>
+
                   <div className="space-y-2">
                     <div
                       className={cn(
@@ -2539,60 +2599,63 @@ export function TransactionFormDialog({
               )}
             </div>
           ) : (
-            <div className="border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  {mode === "edit" && transaction && onRequestDelete && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-11 w-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      aria-label="Excluir lançamento"
-                      title="Excluir lançamento"
-                      onClick={() => onRequestDelete(transaction)}
-                      disabled={formState.isSubmitting}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
+            <div className="shrink-0 border-t border-border bg-card px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <div className="flex items-center gap-3">
+                {mode === "edit" && transaction && onRequestDelete && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-11 w-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    aria-label="Excluir lançamento"
+                    title="Excluir lançamento"
+                    onClick={() => onRequestDelete(transaction)}
+                    disabled={formState.isSubmitting}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
 
+                <div className="ml-auto flex items-center gap-2">
                   {mode === "create" && (
                     <Button
                       type="button"
-                      variant="ghost"
-                      className="h-11 gap-1.5 px-2 text-xs sm:h-9"
+                      variant="outline"
+                      className="h-11 gap-1.5"
                       onClick={() => void onSubmitAndNew()}
                       disabled={formState.isSubmitting || !hasAccounts}
                     >
                       {formState.isSubmitting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <CopyPlus className="h-3.5 w-3.5" />
+                        <CopyPlus className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                       Salvar e criar outro
                     </Button>
                   )}
 
-                  <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline">
-                    Enter salva · Ctrl/Cmd+Enter{" "}
-                    {mode === "create" ? "cria outro" : "salva"}
-                  </span>
+                  <Button
+                    type="submit"
+                    className="h-11 gap-2"
+                    disabled={formState.isSubmitting || !hasAccounts}
+                  >
+                    {formState.isSubmitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Salvar
+                  </Button>
                 </div>
-
-                <Button
-                  type="submit"
-                  className="min-w-[140px]"
-                  disabled={formState.isSubmitting || !hasAccounts}
-                >
-                  {formState.isSubmitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Check className="h-4 w-4" />
-                  )}
-                  Salvar
-                </Button>
               </div>
+
+              <p
+                className="mt-2 text-right text-[12px] text-muted-foreground"
+                aria-hidden="true"
+              >
+                Enter salva · Ctrl/Cmd+Enter{" "}
+                {mode === "create" ? "cria outro" : "salva"}
+              </p>
             </div>
           )}
         </form>
