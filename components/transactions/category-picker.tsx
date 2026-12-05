@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CircleEllipsis, Search } from "lucide-react";
+import { CircleEllipsis, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CategoryIcon } from "@/components/category-icon";
 import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
+import { SubcategoriaOutline } from "@/components/subcategoria-outline";
 import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { cn } from "@/lib/utils";
 
@@ -75,9 +76,6 @@ export function CategoryPicker({
             <span className="line-clamp-2 w-full break-words text-xs leading-tight">
               Outros (padrão)
             </span>
-            {value === null && (
-              <Check className="absolute right-1 top-1 h-3.5 w-3.5" />
-            )}
           </button>
         )}
 
@@ -95,8 +93,11 @@ export function CategoryPicker({
                 selected
                   ? "border-primary/50 bg-primary/10 text-primary"
                   : "border-border hover:border-primary/40 hover:bg-accent",
+                // Subcategoria: contorno tracejado, para ler abaixo do pai.
+                pai && !selected && "border-transparent",
               )}
             >
+              {pai && !selected && <SubcategoriaOutline />}
               <span className="relative">
                 <CategoryIcon
                   id={categoria.id}
@@ -116,9 +117,6 @@ export function CategoryPicker({
               <span className="line-clamp-2 w-full break-words text-xs leading-tight">
                 {categoria.nome}
               </span>
-              {selected && (
-                <Check className="absolute right-1 top-1 h-3.5 w-3.5" />
-              )}
             </button>
           );
         })}

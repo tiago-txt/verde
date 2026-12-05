@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Loader2, Search, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { CategoryIcon } from "@/components/category-icon";
 import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
 import { MonthPicker } from "@/components/calendar/month-picker";
+import { SubcategoriaOutline } from "@/components/subcategoria-outline";
 import { ColorPicker } from "@/components/color-picker";
 import { IconPicker } from "@/components/icon-picker";
 import { CurrencyInput } from "@/components/currency-input";
@@ -467,9 +468,12 @@ export function BudgetFormDialog({
                           checked
                             ? "border-primary/50 bg-primary/10 text-primary"
                             : "border-border hover:border-primary/40 hover:bg-accent",
+                          // Subcategoria: contorno tracejado, para ler abaixo do pai.
+                          pai && !checked && "border-transparent",
                           blocked && "cursor-not-allowed opacity-50",
                         )}
                       >
+                        {pai && !checked && <SubcategoriaOutline />}
                         <span className="relative">
                           <CategoryIcon
                             id={category.id}
@@ -492,11 +496,6 @@ export function BudgetFormDialog({
                         {blocked && (
                           <span className="text-xs text-muted-foreground">
                             em {category.blockedBy}
-                          </span>
-                        )}
-                        {checked && (
-                          <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
-                            <Check className="h-2.5 w-2.5" />
                           </span>
                         )}
                       </button>

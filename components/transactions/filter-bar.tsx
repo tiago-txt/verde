@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/popover";
 import { CategoryIcon } from "@/components/category-icon";
 import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
+import { SubcategoriaOutline } from "@/components/subcategoria-outline";
 import { EntityTile } from "@/components/entity-tile";
 import type { TransactionFormData } from "@/lib/db/queries/transactions";
 import type { TransactionType } from "@/lib/db/schema";
@@ -330,8 +331,11 @@ function CategoryFilter({
           checked
             ? "border-primary/50 bg-primary/10 text-primary"
             : "border-border hover:border-primary/40 hover:bg-accent",
+          // Subcategoria: contorno tracejado, para ler abaixo do pai.
+          pai && !checked && "border-transparent",
         )}
       >
+        {pai && !checked && <SubcategoriaOutline />}
         <span className="relative">
           <CategoryIcon
             id={category.id}
@@ -351,11 +355,6 @@ function CategoryFilter({
         <span className="w-full truncate text-xs leading-tight">
           {category.nome}
         </span>
-        {checked && (
-          <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Check className="h-2.5 w-2.5" />
-          </span>
-        )}
       </button>
     );
   }
