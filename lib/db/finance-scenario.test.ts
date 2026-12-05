@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createTestDatabase,
   createWorkspaceUser,
@@ -29,6 +29,12 @@ const INVESTIMENTO = "conta-investimento";
 const CARTAO = "cartao-nu";
 
 beforeEach(() => {
+  // O cenário inteiro foi escrito para "hoje" = 13/11/2026: getMonthProjection,
+  // getForecastData e getForecastBanner leem o relógio por dentro. Prender a
+  // data aqui mantém o resultado estável com o passar dos dias.
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(`${HOJE}T12:00:00Z`));
+
   testDb = createTestDatabase();
   installTestDatabase(testDb);
   user = createWorkspaceUser(testDb, {
@@ -41,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   invalidateForecastCache();
   resetTestDatabase();
+  vi.useRealTimers();
 });
 
 function seedScenario() {
