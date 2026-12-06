@@ -1495,7 +1495,7 @@ export function TransactionsPageClient({
                         title={`Saldo ${dayBalanceMode === "realizado" ? "realizado" : "previsto"} acumulado das contas até este dia`}
                       >
                         <Wallet
-                          className="hidden h-3.5 w-3.5 text-amber sm:inline"
+                          className="hidden h-3.5 w-3.5 sm:inline"
                           aria-hidden="true"
                         />
                         <span className="text-xs font-normal text-muted-foreground">

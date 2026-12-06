@@ -17,7 +17,6 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
-import { corDaCategoria } from "@/lib/design/category-color";
 import { CATEGORY_FALLBACK_COLORS } from "@/lib/colors";
 import { formatCurrency, formatCurrencyCompact, formatMonthShort } from "@/lib/format";
 import type { MonthlyPoint, TopCategory } from "@/lib/finance/reports";
@@ -40,7 +39,8 @@ export function CategoryDonut({
 
   const data = categories.map((item, index) => ({
     ...item,
-    color: corDaCategoria(item.cor, CATEGORY_FALLBACK_COLORS, index),
+    color:
+      item.cor ?? CATEGORY_FALLBACK_COLORS[index % CATEGORY_FALLBACK_COLORS.length],
   }));
 
   return (

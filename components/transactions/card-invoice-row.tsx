@@ -73,12 +73,9 @@ export function CardInvoiceRow({
 
         <span className="min-w-0 flex-1">
           <span className="row-title block">
-            {event.cartaoNome}{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              {isPaid
-                ? "Pagamento de Fatura"
-                : `Fatura ${formatMonthTitle(event.inicio.slice(0, 7))}`}
-            </span>
+            {isPaid
+              ? "Pagamento de fatura"
+              : `Fatura ${formatMonthTitle(event.inicio.slice(0, 7))}`}
           </span>
           <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 overflow-hidden text-xs text-muted-foreground sm:text-sm">
             {isPaid ? (
@@ -129,15 +126,29 @@ export function CardInvoiceRow({
                 <span className="truncate">{statusMeta.label}</span>
               )
             ) : (
-              event.pago > 0 &&
-              event.restante > 0 && (
-                <span className="truncate">
-                  restam{" "}
-                  <span className="tabular">
-                    {formatCurrency(event.restante)}
+              <>
+                <EntityTile
+                  kind="cartao"
+                  entity={{
+                    id: event.cartaoId,
+                    nome: event.cartaoNome,
+                    cor: event.cartaoCor,
+                    icone: event.cartaoIcone,
+                  }}
+                  size="xxs"
+                  plain
+                  className="shrink-0"
+                />
+                <span className="truncate">{event.cartaoNome}</span>
+                {event.pago > 0 && event.restante > 0 && (
+                  <span className="truncate">
+                    · restam{" "}
+                    <span className="tabular">
+                      {formatCurrency(event.restante)}
+                    </span>
                   </span>
-                </span>
-              )
+                )}
+              </>
             )}
           </span>
         </span>

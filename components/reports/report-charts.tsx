@@ -12,7 +12,6 @@ import {
 } from "recharts";
 import type { MonthlyCategorySeries } from "@/lib/finance/reports";
 import type { ReportCategory } from "@/lib/finance/reports";
-import { corDaCategoria } from "@/lib/design/category-color";
 import { CATEGORY_FALLBACK_COLORS } from "@/lib/colors";
 import {
   formatCurrency,
@@ -47,11 +46,9 @@ export function CategoryBars({ items }: { items: ReportCategory[] }) {
               className="h-full rounded-full"
               style={{
                 width: `${Math.min(100, Math.max(0, item.percent))}%`,
-                backgroundColor: corDaCategoria(
-                  item.cor,
-                  CATEGORY_FALLBACK_COLORS,
-                  index,
-                ),
+                backgroundColor:
+                  item.cor ??
+                  CATEGORY_FALLBACK_COLORS[index % CATEGORY_FALLBACK_COLORS.length],
               }}
             />
           </div>
@@ -149,11 +146,12 @@ export function MonthlyCategoryChart({
                 key={category.id}
                 dataKey={category.id}
                 stackId="categorias"
-                fill={corDaCategoria(
-                  category.cor,
-                  CATEGORY_FALLBACK_COLORS,
-                  index,
-                )}
+                fill={
+                  category.cor ??
+                  CATEGORY_FALLBACK_COLORS[
+                    index % CATEGORY_FALLBACK_COLORS.length
+                  ]
+                }
                 radius={index === series.categories.length - 1 ? [3, 3, 0, 0] : 0}
               />
             ))}

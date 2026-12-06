@@ -49,6 +49,19 @@ describe("resolvedor único de pastilhas", () => {
     expect(tileSpec("transferencia").motif).toBe(2);
     expect(tileSpec("fatura", { id: "c1" }).motif).toBe(7);
   });
+
+  it("categoria usa a cor escolhida sem dessaturar", () => {
+    const spec = tileSpec("categoria", {
+      id: "cat-1",
+      nome: "Lazer",
+      cor: "#f97316",
+      icone: "Gamepad2",
+    });
+    expect(spec.color).toBe("#f97316");
+    expect(tileSpec("categoria", { id: "cat-2" }).color).toBe(
+      "hsl(var(--primary))",
+    );
+  });
 });
 
 describe("peças e plural", () => {

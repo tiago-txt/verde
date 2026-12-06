@@ -21,8 +21,8 @@ describe("paleta de cores", () => {
     }
   });
 
-  it("tem dez cores espalhadas pelo círculo cromático", () => {
-    expect(COLOR_PALETTE.length).toBe(10);
+  it("tem 22 cores espalhadas pelo círculo cromático", () => {
+    expect(COLOR_PALETTE.length).toBe(22);
     const hues = COLOR_PALETTE.map((color) => {
       const [r, g, b] = [0, 2, 4].map(
         (index) => parseInt(color.value.slice(1 + index, 3 + index), 16) / 255,
