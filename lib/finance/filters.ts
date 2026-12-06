@@ -118,6 +118,36 @@ export function parseTransactionFilters(
   };
 }
 
+/**
+ * Próximo tamanho da janela de dias ao rolar a lista: avança uma página
+ * (o mesmo tamanho do recorte inicial) e nunca passa do total disponível.
+ */
+export function nextVisibleDayCount(atual: number, total: number): number {
+  if (total <= 0) return atual;
+  return Math.min(total, atual + DEFAULT_DIAS);
+}
+
+/**
+ * Identidade do recorte da lista, sem `dias` nem `detalhe`: serve para
+ * reiniciar a janela visível quando muda mês/filtro, sem quebrar a rolagem
+ * ao abrir um lançamento no painel.
+ */
+export function listResetKey(filters: TransactionFilters): string {
+  return [
+    filters.mes,
+    filters.tipo ?? "",
+    filters.contas.join(","),
+    filters.cartoes.join(","),
+    filters.categorias.join(","),
+    filters.tags.join(","),
+    filters.status,
+    filters.q ?? "",
+    filters.comprasCartao ? "1" : "0",
+    filters.de ?? "",
+    filters.ate ?? "",
+  ].join("|");
+}
+
 export function hasActiveFilters(filters: TransactionFilters): boolean {
   return Boolean(
     filters.tipo ||

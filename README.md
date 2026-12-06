@@ -49,7 +49,8 @@ Sem Redis, sem Postgres, sem serviços externos. Tudo em um container.
   saldo do dia **previsto** (o realizado até hoje entra apenas como abertura do
   rodapé), painel lateral no desktop / tela cheia no mobile,
   navegação por teclado entre lançamentos, seleção múltipla com ações em lote,
-  exportação CSV e “marcar vencidos como pagos”.
+  exportação CSV e “marcar vencidos como pagos”. A lista carrega mais dias
+  conforme você rola, sem botão.
 - **Calendário de data**: digitação dd/MM/yyyy com máscara, calendário em popover
   no desktop e bottom sheet no mobile, troca rápida de mês/ano, teclado e botão
   “Hoje”. Reutilizado em data do lançamento e data final da recorrência.

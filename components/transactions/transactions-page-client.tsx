@@ -123,6 +123,8 @@ import {
   buildTransactionSearchParams,
   countActiveFilters,
   hasActiveFilters,
+  listResetKey,
+  nextVisibleDayCount,
   type TransactionFilters,
 } from "@/lib/finance/filters";
 import { groupTransactionsByDay } from "@/lib/finance/day-labels";
@@ -531,7 +533,14 @@ export function TransactionsPageClient({
 
     return [...map.values()].sort((a, b) => a.day.localeCompare(b.day));
   }, [optimisticTransactions, budgetEvents, cardInvoiceEvents, filters.tipo]);
-  const visibleGroups = groups.slice(0, filters.dias);
+  // Janela visível local: a lista carrega mais dias ao rolar, sem botão e sem
+  // navegar a cada avanço. Volta ao início quando o recorte (mês/filtro) muda.
+  const [visibleDayLimit, setVisibleDayLimit] = useState(filters.dias);
+  const resetKey = listResetKey(filters);
+  useEffect(() => {
+    setVisibleDayLimit(filters.dias);
+  }, [resetKey, filters.dias]);
+  const visibleGroups = groups.slice(0, visibleDayLimit);
   const summary = useMemo(
     () =>
       aplicarFaturasAoResumo(
@@ -543,7 +552,24 @@ export function TransactionsPageClient({
       ),
     [optimisticTransactions, budgetEvents, cardInvoiceEvents],
   );
-  const hasMoreDays = groups.length > filters.dias;
+  const hasMoreDays = groups.length > visibleDayLimit;
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasMoreDays) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setVisibleDayLimit((current) =>
+          nextVisibleDayCount(current, groups.length),
+        );
+      },
+      { rootMargin: "0px 0px 600px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreDays, groups.length, visibleDayLimit]);
   const activeFilters = hasActiveFilters(filters);
   const selectedCount = selectedIds.size;
   const selectedDates = useMemo(
@@ -616,6 +642,17 @@ export function TransactionsPageClient({
       changeMonth(month);
       return;
     }
+    // "Hoje" pode estar além da janela carregada: abre até ele antes de rolar.
+    const index = groups.findIndex((group) => group.day === today);
+    if (index >= visibleDayLimit) {
+      setVisibleDayLimit(index + 1);
+      window.requestAnimationFrame(() => {
+        document
+          .getElementById(`day-${today}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      return;
+    }
     document
       .getElementById(`day-${today}`)
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -640,16 +677,6 @@ export function TransactionsPageClient({
     router.push(buildTransactionHref({ ...filters, detalhe: id }), {
       scroll: false,
     });
-  }
-
-  function loadMoreDays() {
-    router.push(
-      buildTransactionHref({
-        ...filters,
-        dias: Math.min(370, filters.dias + 10),
-      }),
-      { scroll: false },
-    );
   }
 
   function closeCreate(open: boolean) {
@@ -1534,6 +1561,7 @@ export function TransactionsPageClient({
                         budgetEventOriginScroll.current = window.scrollY;
                         setSelectedBudgetEvent(next);
                       }}
+                      onAdjust={(next) => setQuickEditBudget(next.resumo)}
                       onToggleCycle={handleToggleBudgetCycle}
                       cyclePending={budgetCyclePendingId === event.id}
                     />
@@ -1565,11 +1593,7 @@ export function TransactionsPageClient({
           })}
 
           {hasMoreDays && (
-            <div className="flex justify-center">
-              <Button type="button" variant="outline" onClick={loadMoreDays}>
-                Carregar mais dias ({groups.length - filters.dias} restantes)
-              </Button>
-            </div>
+            <div ref={loadMoreRef} className="h-0" aria-hidden="true" />
           )}
         </div>
       )}

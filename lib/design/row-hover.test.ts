@@ -26,6 +26,8 @@ const row = source("components/transactions/transaction-row.tsx");
 const datePicker = source("components/calendar/date-picker.tsx");
 const monthPicker = source("components/calendar/month-picker.tsx");
 const page = source("components/transactions/transactions-page-client.tsx");
+const invoiceRow = source("components/transactions/card-invoice-row.tsx");
+const budgetRow = source("components/transactions/budget-event-row.tsx");
 
 describe("linha de lançamento: lápis de editar", () => {
   const pencil = classListOf(row, "pointer-events-none -mx-0.5 h-3.5");
@@ -75,5 +77,47 @@ describe("ícones de calendário e carteira herdam o tom neutro", () => {
   it("carteira do saldo do dia é muda", () => {
     const classes = classListOf(page, "hidden h-3.5 w-3.5");
     expect(classes).toContain("text-muted-foreground");
+  });
+});
+
+describe("fatura e orçamento: ícone só no hover", () => {
+  it("a fatura usa olho, não lápis (não há edição de fatura)", () => {
+    expect(invoiceRow).toContain("Eye");
+    expect(invoiceRow).not.toContain("Pencil");
+  });
+
+  it("o olho da fatura nasce sem largura e aparece no hover", () => {
+    const classes = classListOf(invoiceRow, "pointer-events-none ml-0");
+    expect(classes).toContain("w-0");
+    expect(classes).toContain("opacity-0");
+    expect(classes).toContain("group-hover:w-3.5");
+    expect(classes).toContain("group-hover:opacity-100");
+  });
+
+  it("o orçamento usa lápis que abre o ajuste do ciclo", () => {
+    expect(budgetRow).toContain("Pencil");
+    expect(budgetRow).toContain("onAdjust");
+    expect(budgetRow).toContain("Ajustar este ciclo");
+  });
+
+  it("o lápis do orçamento nasce sem largura e aparece no hover", () => {
+    const classes = classListOf(budgetRow, "hover-action pointer-events-auto");
+    expect(classes).toContain("w-0");
+    expect(classes).toContain("h-0");
+    expect(classes).toContain("opacity-0");
+    expect(classes).toContain("group-hover:w-5");
+    expect(classes).toContain("group-hover:opacity-100");
+  });
+});
+
+describe("lista carrega mais dias ao rolar", () => {
+  it("não há botão de carregar mais", () => {
+    expect(page).not.toContain("Carregar mais dias");
+  });
+
+  it("usa um sentinela observado, que avança a janela", () => {
+    expect(page).toContain("IntersectionObserver");
+    expect(page).toContain("nextVisibleDayCount");
+    expect(page).toContain("loadMoreRef");
   });
 });

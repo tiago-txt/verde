@@ -4,6 +4,7 @@ import {
   countActiveFilters,
   hasActiveFilters,
   hasProjectionFilters,
+  nextVisibleDayCount,
   parseTransactionFilters,
 } from "./filters";
 
@@ -137,5 +138,12 @@ describe("URL de filtros", () => {
       "2026-11",
     );
     expect(hasProjectionFilters(comCartao)).toBe(true);
+  });
+
+  it("avança a janela de dias em páginas sem passar do total", () => {
+    expect(nextVisibleDayCount(10, 25)).toBe(20);
+    expect(nextVisibleDayCount(20, 25)).toBe(25);
+    expect(nextVisibleDayCount(25, 25)).toBe(25);
+    expect(nextVisibleDayCount(10, 0)).toBe(10);
   });
 });

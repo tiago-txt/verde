@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Loader2,
   Lock,
+  Pencil,
 } from "lucide-react";
 import { EntityTile } from "@/components/entity-tile";
 import type { BudgetEventView } from "@/lib/db/queries/budgets";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 type BudgetEventRowProps = {
   event: BudgetEventView;
   onOpen: (event: BudgetEventView) => void;
+  onAdjust?: (event: BudgetEventView) => void;
   onToggleCycle?: (event: BudgetEventView) => void;
   cyclePending?: boolean;
 };
@@ -28,6 +30,7 @@ type BudgetEventRowProps = {
 export function BudgetEventRow({
   event,
   onOpen,
+  onAdjust,
   onToggleCycle,
   cyclePending = false,
 }: BudgetEventRowProps) {
@@ -153,7 +156,23 @@ export function BudgetEventRow({
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-start justify-between gap-2">
             <span className="row-title block min-w-0 flex-1">
-              {summary.nome}
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+                <span className="min-w-0 break-words">{summary.nome}</span>
+                {onAdjust && isProvision && (
+                  <button
+                    type="button"
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      onAdjust(event);
+                    }}
+                    aria-label={`Ajustar o orçamento ${summary.nome} em ${formatMonthTitle(summary.ciclo)}`}
+                    title="Ajustar este ciclo"
+                    className="hover-action pointer-events-auto -mx-0.5 grid h-0 w-0 shrink-0 place-items-center overflow-hidden rounded-md text-muted-foreground opacity-0 outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring group-hover:mx-0 group-hover:h-5 group-hover:w-5 group-hover:opacity-100 group-focus-within:mx-0 group-focus-within:h-5 group-focus-within:w-5 group-focus-within:opacity-100 max-lg:hidden"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </span>
               {" · "}
               <span className="text-xs font-normal text-muted-foreground">
                 {descriptor}
