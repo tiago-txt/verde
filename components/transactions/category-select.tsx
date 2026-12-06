@@ -153,7 +153,7 @@ export function CategorySelect({
       className="flex min-h-14 w-full items-center gap-3 py-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
     >
       <rowMode.icon
-        className="h-5 w-5 shrink-0"
+        className="h-5 w-5 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
       <span className="min-w-0 flex-1">

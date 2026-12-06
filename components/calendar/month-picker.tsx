@@ -48,7 +48,12 @@ export function MonthPicker({
       )}
       aria-label="Escolher mês e ano"
     >
-      {!empty && <CalendarDays className="h-4 w-4" aria-hidden="true" />}
+      {!empty && (
+        <CalendarDays
+          className="h-4 w-4 text-muted-foreground"
+          aria-hidden="true"
+        />
+      )}
       {empty ? (
         <span className="text-muted-foreground">{placeholder}</span>
       ) : (

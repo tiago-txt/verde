@@ -365,7 +365,7 @@ export const TransactionRow = memo(function TransactionRow({
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="relative flex min-w-0 items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -385,11 +385,11 @@ export const TransactionRow = memo(function TransactionRow({
               onPointerDown={(event) => event.stopPropagation()}
               aria-label={`Abrir ${transaction.descricao}`}
               title={transaction.faturaChave ? "Abrir lançamento" : "Editar lançamento"}
-              className="hover-action group/name -mx-1 flex min-w-0 max-w-full flex-1 items-center gap-1 rounded-md px-1 py-0.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring lg:hover:bg-accent"
+              className="hover-action group/name -mx-1 flex min-w-0 max-w-full flex-1 items-center gap-1 rounded-md px-1 py-0.5 text-left outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
                 className={cn(
-                  "row-title line-clamp-2 min-w-0 break-words",
+                  "row-title line-clamp-2 min-w-0 break-words underline-offset-4 lg:line-clamp-1 lg:group-hover/name:underline",
                   !paid && !isCardPurchase && "text-foreground/80",
                 )}
               >
@@ -397,14 +397,14 @@ export const TransactionRow = memo(function TransactionRow({
                   ? "Pagamento de fatura"
                   : transaction.descricao}
               </span>
+              {!transaction.faturaChave && (
+                <Pencil
+                  className="pointer-events-none -mx-0.5 h-3.5 w-0 shrink-0 overflow-hidden text-muted-foreground opacity-0 transition-all group-hover/name:mx-0 group-hover/name:w-3.5 group-hover/name:opacity-100 group-focus-within/name:mx-0 group-focus-within/name:w-3.5 group-focus-within/name:opacity-100 max-lg:hidden"
+                  aria-hidden="true"
+                />
+              )}
               {titleBadges}
             </button>
-            {!transaction.faturaChave && (
-              <Pencil
-                className="pointer-events-none absolute right-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-lg:hidden"
-                aria-hidden="true"
-              />
-            )}
             </div>
 
             <span
