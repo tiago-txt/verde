@@ -28,7 +28,6 @@ import { FormError } from "@/components/form-feedback";
 import type { TransactionDetail } from "@/lib/db/queries/transactions";
 import type { RecurrenceFrequency } from "@/lib/db/schema";
 import { faturaDaCompra } from "@/lib/finance/cards";
-import { categoryTileColor } from "@/lib/finance/investment-category";
 import { formatCurrency, formatDate, formatMonthShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -126,11 +125,8 @@ export function TransactionDetailsPanel({
       : null;
   const sign =
     detail.tipo === "receita" ? "+" : detail.tipo === "despesa" ? "−" : "";
-  const categoryColor = categoryTileColor({
-    nome: detail.categoriaNome,
-    tipo: detail.tipo,
-    cor: detail.categoriaCor,
-  });
+  // A pastilha segue o cadastro da categoria (cor e ícone escolhidos).
+  const categoryColor = detail.categoriaCor;
   const valueColor = isTransfer
     ? "text-muted-foreground"
     : detail.tipo === "receita"

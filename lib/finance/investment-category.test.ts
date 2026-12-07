@@ -1,8 +1,6 @@
+import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { categoryTileColor, isInvestmentCategory } from "./investment-category";
-
-const DESPESA = "hsl(var(--clay))";
-const RECEITA = "hsl(var(--primary))";
+import { isInvestmentCategory } from "./investment-category";
 
 describe("isInvestmentCategory", () => {
   it("reconhece categorias de investimento e rendimento", () => {
@@ -29,46 +27,24 @@ describe("isInvestmentCategory", () => {
   });
 });
 
-describe("categoryTileColor", () => {
-  it("usa vermelho para despesa de investimento", () => {
-    expect(
-      categoryTileColor({
-        nome: "Investimentos",
-        tipo: "despesa",
-        cor: "#10b981",
-      }),
-    ).toBe(DESPESA);
+describe("pastilha de categoria", () => {
+  it("mantém a cor cadastrada, inclusive em investimentos", () => {
+    // Guarda de regressão: o ícone/cor da pastilha vêm do cadastro da
+    // categoria. Antes, investimento de despesa virava vermelho fixo aqui.
+    const fonte = fs.readFileSync("lib/finance/investment-category.ts", "utf8");
+    expect(fonte).not.toContain("categoryTileColor");
+    expect(fonte).not.toContain("--clay");
   });
 
-  it("usa verde para receita de investimento", () => {
-    expect(
-      categoryTileColor({
-        nome: "Rendimentos",
-        tipo: "receita",
-        cor: "#0ea5e9",
-      }),
-    ).toBe(RECEITA);
-  });
-
-  it("mantém a cor da categoria quando não é investimento", () => {
-    expect(
-      categoryTileColor({ nome: "Mercado", tipo: "despesa", cor: "#84cc16" }),
-    ).toBe("#84cc16");
-    expect(
-      categoryTileColor({ nome: "Salário", tipo: "receita", cor: "#22c55e" }),
-    ).toBe("#22c55e");
-  });
-
-  it("não altera transferências nem lançamentos sem categoria", () => {
-    expect(
-      categoryTileColor({
-        nome: "Investimentos",
-        tipo: "transferencia",
-        cor: "#94a3b8",
-      }),
-    ).toBe("#94a3b8");
-    expect(
-      categoryTileColor({ nome: null, tipo: "despesa", cor: "#94a3b8" }),
-    ).toBe("#94a3b8");
+  it("as telas não substituem a cor da categoria por tipo", () => {
+    // O cadastro manda: nenhuma tela deve recolorir a pastilha pelo tipo.
+    for (const file of [
+      "components/transactions/transaction-row.tsx",
+      "components/transactions/transaction-details-panel.tsx",
+      "components/cards/card-detail-view.tsx",
+    ]) {
+      const fonte = fs.readFileSync(file, "utf8");
+      expect(fonte, file).not.toContain("categoryTileColor");
+    }
   });
 });

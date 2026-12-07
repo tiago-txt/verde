@@ -17,7 +17,6 @@ import type { TransactionListItem } from "@/lib/db/queries/transactions";
 import { faturaDaCompra, intervaloDaFatura } from "@/lib/finance/cards";
 import { formatCurrency, formatDate, formatMonthShort } from "@/lib/format";
 import { transactionRowStatus } from "@/lib/design/row-status";
-import { categoryTileColor } from "@/lib/finance/investment-category";
 import type { SecondaryInfo } from "@/lib/finance/row-secondary";
 import { todayISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -159,11 +158,8 @@ export const TransactionRow = memo(function TransactionRow({
       : null;
   const budgetCycle = transaction.orcamentoCiclo;
   const hasBudget = Boolean(budgetCycle);
-  const categoryColor = categoryTileColor({
-    nome: transaction.categoriaNome,
-    tipo: transaction.tipo,
-    cor: transaction.categoriaCor,
-  });
+  // A pastilha segue o cadastro da categoria (cor e ícone escolhidos).
+  const categoryColor = transaction.categoriaCor;
   const hasContact =
     isTransfer ||
     (showAccount && Boolean(accountName)) ||

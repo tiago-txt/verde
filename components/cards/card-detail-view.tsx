@@ -50,7 +50,6 @@ import type { TransactionFormData } from "@/lib/db/queries/transactions";
 import { addMonths, todayISO } from "@/lib/dates";
 import { intervaloDaFatura } from "@/lib/finance/cards";
 import { purchaseEditHref } from "@/lib/navigation/overlays";
-import { categoryTileColor } from "@/lib/finance/investment-category";
 import { formatCurrency, formatDate, formatMonthTitle, formatMonthShort } from "@/lib/format";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
@@ -74,11 +73,8 @@ const STATUS_LABELS = {
 
 function PurchaseLinkContent({ purchase }: { purchase: CardPurchaseItem }) {
   const { pending } = useLinkStatus();
-  const categoryColor = categoryTileColor({
-    nome: purchase.categoriaNome,
-    tipo: purchase.tipo,
-    cor: purchase.categoriaCor,
-  });
+  // A pastilha segue o cadastro da categoria (cor e ícone escolhidos).
+  const categoryColor = purchase.categoriaCor;
 
   return (
     <>
