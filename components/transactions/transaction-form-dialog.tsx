@@ -11,6 +11,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Circle,
   CopyPlus,
   CreditCard,
@@ -89,7 +90,11 @@ import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import {
   applyCalculatorOperator,
   applyKeypadKey,
+  backspaceKeypad,
+  caretToSequence,
+  insertKeypadDigits,
   keypadDisplay,
+  sequenceToCaret,
   type KeypadOperator,
 } from "@/lib/finance/numeric-keypad";
 import { NumericKeypad } from "./numeric-keypad";
@@ -364,6 +369,13 @@ export function TransactionFormDialog({
   const [newTagName, setNewTagName] = useState("");
   const [creatingTag, setCreatingTag] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(true);
+  /**
+   * Caret do campo de valor do mobile, em posição de dígito. `null` = fim
+   * (comportamento do teclado: cada dígito entra à direita).
+   */
+  const [valorCaret, setValorCaret] = useState<number | null>(null);
+  const valorInputRef = useRef<HTMLInputElement>(null);
+  const [invoiceSheetOpen, setInvoiceSheetOpen] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [calculatorLeft, setCalculatorLeft] = useState<number | null>(null);
   const [calculatorOperator, setCalculatorOperator] =
@@ -1060,7 +1072,11 @@ export function TransactionFormDialog({
       setCalculatorFresh(false);
       onSaved();
       requestAnimationFrame(() => {
-        document.getElementById("transaction-valor")?.focus();
+        // Mobile: o campo grande (cabeçalho). Desktop: o campo do formulário.
+        (
+          document.getElementById("transaction-valor") ??
+          document.getElementById("transaction-valor-desktop")
+        )?.focus();
       });
       return;
     }
@@ -1116,9 +1132,130 @@ export function TransactionFormDialog({
     });
   }
 
+  /** Guarda a posição do cursor (dígitos) e desenha o caret no lugar certo. */
+  function syncValorCaret() {
+    const input = valorInputRef.current;
+    if (!input) return;
+    const display = input.value;
+    const caret = caretToSequence(input.selectionStart ?? display.length, display.length);
+    setValorCaret(caret);
+  }
+
+  /** Depois de editar pelo cursor, reposiciona o caret na string nova. */
+  function applyCaretAfterRender(sequenceCaret: number) {
+    window.requestAnimationFrame(() => {
+      const input = valorInputRef.current;
+      if (!input) return;
+      const target = sequenceToCaret(sequenceCaret, input.value.length);
+      input.setSelectionRange(target, target);
+    });
+  }
+
+  function handleValorSelect() {
+    syncValorCaret();
+  }
+
+  /**
+   * O campo usa `inputMode="none"`: o teclado do sistema não abre. Mesmo
+   * assim, teclas físicas (desktop/tablet com teclado) são tratadas aqui,
+   * respeitando a posição do cursor.
+   */
+  function handleValorInputChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const typed = event.target.value;
+    const previous = keypadText;
+    if (typed === previous) return;
+
+    // Descobre o que mudou em relação à exibição anterior.
+    let prefix = 0;
+    while (
+      prefix < typed.length &&
+      prefix < previous.length &&
+      typed[prefix] === previous[prefix]
+    ) {
+      prefix += 1;
+    }
+    let suffix = 0;
+    while (
+      suffix < typed.length - prefix &&
+      suffix < previous.length - prefix &&
+      typed[typed.length - 1 - suffix] === previous[previous.length - 1 - suffix]
+    ) {
+      suffix += 1;
+    }
+    const inserted = typed.slice(prefix, typed.length - suffix).replace(/\D/g, "");
+    const removed = previous.slice(prefix, previous.length - suffix).replace(/\D/g, "");
+
+    if (inserted) {
+      const at = caretToSequence(prefix, previous.length);
+      const next = insertKeypadDigits(valor, at, inserted);
+      setValor(next.cents);
+      setValorCaret(next.caret);
+      applyCaretAfterRender(next.caret);
+      return;
+    }
+    if (removed) {
+      let state = { cents: valor, caret: caretToSequence(prefix + removed.length, previous.length) };
+      for (let index = 0; index < removed.length; index += 1) {
+        state = backspaceKeypad(state.cents, state.caret);
+      }
+      setValor(state.cents);
+      setValorCaret(state.caret);
+      applyCaretAfterRender(state.caret);
+    }
+  }
+
+  function handleValorInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" || event.key === "Tab" || event.key === "Escape") {
+      return;
+    }
+    // Setas e Home/End movem o cursor normalmente; o resto é tratado pelo app.
+    if (
+      event.key.startsWith("Arrow") ||
+      event.key === "Home" ||
+      event.key === "End"
+    ) {
+      window.setTimeout(syncValorCaret, 0);
+      return;
+    }
+    if (event.key === "Backspace" || event.key === "Delete") {
+      event.preventDefault();
+      const at = valorCaret ?? keypadText.replace(/\D/g, "").length;
+      const next = backspaceKeypad(valor, event.key === "Delete" ? at + 1 : at);
+      setValor(next.cents);
+      setValorCaret(next.caret);
+      applyCaretAfterRender(next.caret);
+      return;
+    }
+    if (/^\d$/.test(event.key)) {
+      event.preventDefault();
+      const at = valorCaret ?? keypadText.replace(/\D/g, "").length;
+      const next = insertKeypadDigits(valor, at, event.key);
+      setValor(next.cents);
+      setValorCaret(next.caret);
+      applyCaretAfterRender(next.caret);
+    }
+  }
+
   function handleKeypadKey(key: string) {
     const base = calculatorFresh ? 0 : valor;
+    // Sem cursor posicionado, mantém o comportamento do teclado (entra à
+    // direita). Com cursor, o dígito/apagar acontece naquela posição.
+    if (!calculatorFresh && valorCaret !== null && /^\d{1,2}$/.test(key)) {
+      const next = insertKeypadDigits(base, valorCaret, key);
+      setValor(next.cents);
+      setValorCaret(next.caret);
+      applyCaretAfterRender(next.caret);
+      return;
+    }
+    if (!calculatorFresh && valorCaret !== null && key === "backspace") {
+      const next = backspaceKeypad(base, valorCaret);
+      setValor(next.cents);
+      setValorCaret(next.caret);
+      applyCaretAfterRender(next.caret);
+      return;
+    }
     setValor(applyKeypadKey(base, key));
+    setValorCaret(null);
     if (calculatorFresh && /^\d/.test(key)) setCalculatorFresh(false);
   }
 
@@ -1371,25 +1508,36 @@ export function TransactionFormDialog({
               )}
 
               <div className="mt-1 flex h-14 items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setKeypadOpen(true)}
-                  aria-label="Editar valor"
-                  aria-expanded={keypadOpen}
-                  className="flex min-w-0 items-baseline gap-2 rounded-xl py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <div className="flex min-w-0 items-baseline gap-2">
                   <span className="text-xl font-medium opacity-80">R$</span>
-                  <span
+                  {/* Campo de valor do mobile: permite posicionar o cursor para
+                      corrigir um dígito. A digitação continua no teclado do app
+                      (inputMode="none"), então o teclado do sistema não abre. */}
+                  <input
+                    id="transaction-valor"
+                    ref={valorInputRef}
+                    type="text"
+                    inputMode="none"
+                    autoComplete="off"
+                    aria-label="Valor do lançamento"
+                    aria-invalid={Boolean(formState.errors.valor)}
+                    value={keypadText}
+                    onChange={handleValorInputChange}
+                    onKeyDown={handleValorInputKeyDown}
+                    onSelect={handleValorSelect}
+                    onClick={handleValorSelect}
+                    onFocus={() => setKeypadOpen(true)}
                     className={cn(
-                      "font-display font-bold leading-none tracking-tight tabular-nums",
-                      keypadText.length > 9
-                        ? "text-3xl"
-                        : "text-[2.75rem]",
+                      "min-w-0 cursor-text bg-transparent font-display font-bold leading-none tracking-tight tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-current/40 rounded-md",
+                      keypadText.length > 9 ? "text-3xl" : "text-[2.75rem]",
                     )}
-                  >
-                    {keypadText}
-                  </span>
-                </button>
+                  />
+                  {isCard && (
+                    <span className="shrink-0 rounded-full bg-black/15 px-2 py-0.5 text-xs font-semibold">
+                      Na fatura
+                    </span>
+                  )}
+                </div>
                 {!isCard && (
                   <button
                     type="button"
@@ -1726,15 +1874,10 @@ export function TransactionFormDialog({
                 </div>
               )}
 
-              {/* Data e Valor na mesma linha: os dois dados do topo. No mobile a
-                  data já está na linha compacta acima. */}
-              <div
-                className={cn(
-                  "grid gap-6",
-                  !isMobile && "sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]",
-                )}
-              >
-                {!isMobile && (
+              {/* Data e Valor na mesma linha no desktop. No mobile a data e o
+                  valor já estão nas linhas compactas e no cabeçalho. */}
+              {!isMobile && (
+                <div className="grid gap-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
                   <div className="space-y-2">
                     <div className="flex min-h-7 items-center">
                       <FieldLabel htmlFor="transaction-data">Data</FieldLabel>
@@ -1755,19 +1898,19 @@ export function TransactionFormDialog({
                     />
                     <FieldError message={formState.errors.data?.message} />
                   </div>
-                )}
 
-                <div className="space-y-2">
-                  <div className="flex min-h-7 items-center justify-between gap-2">
-                    <FieldLabel htmlFor="transaction-valor">
-                      {isInstallment ? "Valor da parcela" : "Valor"}
-                    </FieldLabel>
-                    {isCard ? (
-                      <Badge variant="secondary" className="shrink-0">
-                        Na fatura
-                      </Badge>
-                    ) : (
-                      !isMobile && (
+                  {/* Valor do desktop. No mobile o campo é o número grande do
+                      cabeçalho, para não duplicar. */}
+                  <div className="space-y-2">
+                    <div className="flex min-h-7 items-center justify-between gap-2">
+                      <FieldLabel htmlFor="transaction-valor-desktop">
+                        {isInstallment ? "Valor da parcela" : "Valor"}
+                      </FieldLabel>
+                      {isCard ? (
+                        <Badge variant="secondary" className="shrink-0">
+                          Na fatura
+                        </Badge>
+                      ) : (
                         <button
                           type="button"
                           onClick={() =>
@@ -1805,26 +1948,26 @@ export function TransactionFormDialog({
                           )}
                           {pago ? "Pago" : "A receber"}
                         </button>
-                      )
-                    )}
+                      )}
+                    </div>
+                    <Controller
+                      control={control}
+                      name="valor"
+                      render={({ field }) => (
+                        <CurrencyInput
+                          id="transaction-valor-desktop"
+                          value={field.value}
+                          onChange={field.onChange}
+                          autoFocus
+                          className="h-14 !text-4xl font-semibold"
+                          aria-invalid={Boolean(formState.errors.valor)}
+                        />
+                      )}
+                    />
+                    <FieldError message={formState.errors.valor?.message} />
                   </div>
-                  <Controller
-                    control={control}
-                    name="valor"
-                    render={({ field }) => (
-                      <CurrencyInput
-                        id="transaction-valor"
-                        value={field.value}
-                        onChange={field.onChange}
-                        autoFocus
-                        className="h-14 !text-4xl font-semibold"
-                        aria-invalid={Boolean(formState.errors.valor)}
-                      />
-                    )}
-                  />
-                  <FieldError message={formState.errors.valor?.message} />
                 </div>
-              </div>
+              )}
 
               {/* Alerta de previsão */}
               {tipo !== "transferencia" &&
@@ -2032,76 +2175,120 @@ export function TransactionFormDialog({
                   )}
 
                   {isCard && selectedCard && cardInvoiceKey && (
-                    <div className="space-y-2 sm:col-start-1">
-                      <FieldLabel htmlFor="transaction-fatura">Fatura</FieldLabel>
-                      {showInvoicePicker ? (
+                    <div
+                      className={cn(
+                        "space-y-2 sm:col-start-1",
+                        isMobile && "col-span-full",
+                      )}
+                    >
+                      {/* Mobile: linha compacta com chevron (mesma linguagem dos
+                          outros campos) abrindo um bottom sheet. */}
+                      {isMobile ? (
+                        <button
+                          type="button"
+                          id="transaction-fatura"
+                          onClick={() => setInvoiceSheetOpen(true)}
+                          aria-haspopup="dialog"
+                          aria-expanded={invoiceSheetOpen}
+                          className="flex min-h-14 w-full items-center gap-3 py-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <CreditCard
+                            className="h-5 w-5 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs text-muted-foreground">
+                              Fatura
+                            </span>
+                            <span className="mt-0.5 block truncate text-base font-medium">
+                              {formatMonthTitle(
+                                effectiveInvoiceKey ?? cardInvoiceKey,
+                              )}{" "}
+                              · vence{" "}
+                              {formatDate(
+                                (effectiveInvoiceDates ?? cardInvoiceDates)!
+                                  .vencimento,
+                              ).slice(0, 5)}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            className="h-4 w-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      ) : (
                         <>
-                          <NativeSelect
-                            id="transaction-fatura"
-                            value={effectiveInvoiceKey ?? cardInvoiceKey}
-                            onChange={(event) => {
-                              const next = event.target.value;
+                          <FieldLabel htmlFor="transaction-fatura-desktop">
+                            Fatura
+                          </FieldLabel>
+                          {showInvoicePicker ? (
+                            <NativeSelect
+                              id="transaction-fatura-desktop"
+                              value={effectiveInvoiceKey ?? cardInvoiceKey}
+                              onChange={(event) => {
+                                const next = event.target.value;
+                                setValue(
+                                  "faturaChaveOverride",
+                                  next === cardInvoiceKey ? null : next,
+                                  {
+                                    shouldDirty: true,
+                                    shouldValidate: true,
+                                  },
+                                );
+                              }}
+                            >
+                              {invoiceOptions.map((key) => {
+                                const dates = datasDaFatura(key, selectedCard);
+                                return (
+                                  <option key={key} value={key}>
+                                    {formatMonthTitle(key)} · vence{" "}
+                                    {formatDate(dates.vencimento).slice(0, 5)}
+                                  </option>
+                                );
+                              })}
+                            </NativeSelect>
+                          ) : (
+                            <p className="flex h-12 items-center gap-1.5 rounded-xl border border-border bg-muted/30 px-3 text-xs text-muted-foreground">
+                              <CreditCard
+                                className="h-3.5 w-3.5 shrink-0"
+                                style={{ color: selectedCard.cor }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">
+                                {formatMonthTitle(
+                                  effectiveInvoiceKey ?? cardInvoiceKey,
+                                )}{" "}
+                                · vence{" "}
+                                {formatDate(
+                                  (effectiveInvoiceDates ?? cardInvoiceDates)!
+                                    .vencimento,
+                                ).slice(0, 5)}
+                              </span>
+                            </p>
+                          )}
+                        </>
+                      )}
+                      {passouDoFechamento && !faturaManual && (
+                        <p className="text-xs text-amber">
+                          Passou do fechamento (dia{" "}
+                          {selectedCard.diaFechamento}). Sugerimos{" "}
+                          {formatMonthTitle(sugestaoFatura ?? "")}.{" "}
+                          <button
+                            type="button"
+                            onClick={() =>
                               setValue(
                                 "faturaChaveOverride",
-                                next === cardInvoiceKey ? null : next,
+                                sugestaoFatura,
                                 {
                                   shouldDirty: true,
                                   shouldValidate: true,
                                 },
-                              );
-                            }}
+                              )
+                            }
+                            className="min-h-11 font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {invoiceOptions.map((key) => {
-                              const dates = datasDaFatura(key, selectedCard);
-                              return (
-                                <option key={key} value={key}>
-                                  {formatMonthTitle(key)} · vence{" "}
-                                  {formatDate(dates.vencimento).slice(0, 5)}
-                                </option>
-                              );
-                            })}
-                          </NativeSelect>
-                          {passouDoFechamento && !faturaManual && (
-                            <p className="text-xs text-amber">
-                              Passou do fechamento (dia{" "}
-                              {selectedCard.diaFechamento}). Sugerimos{" "}
-                              {formatMonthTitle(sugestaoFatura ?? "")}.{" "}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setValue(
-                                    "faturaChaveOverride",
-                                    sugestaoFatura,
-                                    {
-                                      shouldDirty: true,
-                                      shouldValidate: true,
-                                    },
-                                  )
-                                }
-                                className="min-h-11 font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                Usar
-                              </button>
-                            </p>
-                          )}
-                        </>
-                      ) : (
-                        <p className="flex h-12 items-center gap-1.5 rounded-xl border border-border bg-muted/30 px-3 text-xs text-muted-foreground">
-                          <CreditCard
-                            className="h-3.5 w-3.5 shrink-0"
-                            style={{ color: selectedCard.cor }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">
-                            {formatMonthTitle(
-                              effectiveInvoiceKey ?? cardInvoiceKey,
-                            )}{" "}
-                            · vence{" "}
-                            {formatDate(
-                              (effectiveInvoiceDates ?? cardInvoiceDates)!
-                                .vencimento,
-                            ).slice(0, 5)}
-                          </span>
+                            Usar
+                          </button>
                         </p>
                       )}
                     </div>
@@ -2738,6 +2925,60 @@ export function TransactionFormDialog({
           />
         </>
       )}
+
+      {/* Fatura no mobile: bottom sheet na mesma linguagem dos outros campos. */}
+      <Dialog open={invoiceSheetOpen} onOpenChange={setInvoiceSheetOpen}>
+        <DialogContent
+          className="max-h-[min(85dvh,var(--verde-sheet-max-h,85dvh))] overflow-hidden p-0"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
+          <DialogHeader className="shrink-0 border-b border-border px-4 py-3 pr-10">
+            <DialogTitle>Fatura</DialogTitle>
+            <DialogDescription>
+              Em qual fatura esta compra entra?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            {invoiceOptions.map((key) => {
+              const dates = selectedCard ? datasDaFatura(key, selectedCard) : null;
+              const active = (effectiveInvoiceKey ?? cardInvoiceKey) === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setValue(
+                      "faturaChaveOverride",
+                      key === cardInvoiceKey ? null : key,
+                      { shouldDirty: true, shouldValidate: true },
+                    );
+                    setInvoiceSheetOpen(false);
+                  }}
+                  aria-pressed={active}
+                  className={cn(
+                    "flex min-h-14 w-full items-center justify-between gap-3 rounded-lg px-3 text-left transition-colors",
+                    active ? "bg-primary/10" : "hover:bg-accent/40",
+                  )}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      {formatMonthTitle(key)}
+                    </span>
+                    {dates && (
+                      <span className="block text-xs text-muted-foreground">
+                        vence {formatDate(dates.vencimento).slice(0, 5)}
+                      </span>
+                    )}
+                  </span>
+                  {active && (
+                    <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmCloseOpen} onOpenChange={setConfirmCloseOpen}>
         <DialogContent className="sm:max-w-md">
