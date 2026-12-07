@@ -17,6 +17,10 @@ type CurrencyInputProps = {
   inputMode?: "numeric" | "decimal" | "none";
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   onBlur?: React.FocusEventHandler<HTMLInputElement>;
+  /** Texto exibido quando ainda não há valor. */
+  placeholder?: string;
+  /** Mostra o placeholder em vez de "0,00" quando o valor é zero. */
+  emptyWhenZero?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 };
@@ -37,11 +41,14 @@ export function CurrencyInput({
   inputMode = "numeric",
   onKeyDown,
   onBlur,
+  placeholder,
+  emptyWhenZero = false,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
 }: CurrencyInputProps) {
   const negative = signed && value < 0;
-  const display = centsToInput(Math.abs(value));
+  const vazio = emptyWhenZero && value === 0;
+  const display = vazio ? "" : centsToInput(Math.abs(value));
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const digits = event.target.value.replace(/\D/g, "").slice(0, 12);
@@ -67,6 +74,7 @@ export function CurrencyInput({
           onChange={handleChange}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
+          placeholder={placeholder}
           inputMode={inputMode}
           autoComplete="off"
           disabled={disabled}
