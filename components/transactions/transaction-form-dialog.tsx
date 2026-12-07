@@ -380,7 +380,9 @@ export function TransactionFormDialog({
    */
   const rateioTocadoRef = useRef(false);
   const { toast } = useToast();
-  const isMobile = useIsMobile();
+  // Este modal é carregado com `ssr: false`: ler a largura no primeiro render
+  // evita montar o layout de desktop no celular antes do efeito do hook.
+  const isMobile = useIsMobile({ immediate: true });
 
   useSheetViewport(open);
 
@@ -1656,7 +1658,6 @@ export function TransactionFormDialog({
                         <CategorySelect
                           id="transaction-categoria"
                           rowMode={{ icon: Tag, label: "Categoria" }}
-                          inline
                           options={categoryOptions}
                           value={field.value}
                           onChange={field.onChange}
