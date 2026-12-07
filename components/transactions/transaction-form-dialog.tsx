@@ -1814,6 +1814,61 @@ export function TransactionFormDialog({
                       )}
                     />
                   )}
+
+                  {isCard && selectedCard && cardInvoiceKey && (
+                    <button
+                      type="button"
+                      id="transaction-fatura"
+                      onClick={() => setInvoiceSheetOpen(true)}
+                      aria-haspopup="dialog"
+                      aria-expanded={invoiceSheetOpen}
+                      className="flex min-h-14 w-full items-center gap-3 py-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <CreditCard
+                        className="h-5 w-5 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-muted-foreground">
+                          Fatura
+                        </span>
+                        <span className="mt-0.5 block truncate text-base font-medium">
+                          {formatMonthTitle(
+                            effectiveInvoiceKey ?? cardInvoiceKey,
+                          )}{" "}
+                          · vence{" "}
+                          {formatDate(
+                            (effectiveInvoiceDates ?? cardInvoiceDates)!
+                              .vencimento,
+                          ).slice(0, 5)}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
+
+                  {passouDoFechamento && !faturaManual && (
+                    <p className="py-2 text-xs text-amber">
+                      Passou do fechamento (dia{" "}
+                      {selectedCard?.diaFechamento}). Sugerimos{" "}
+                      {formatMonthTitle(sugestaoFatura ?? "")}.{" "}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setValue("faturaChaveOverride", sugestaoFatura, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                        className="min-h-11 font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Usar
+                      </button>
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -2174,99 +2229,55 @@ export function TransactionFormDialog({
                     </div>
                   )}
 
-                  {isCard && selectedCard && cardInvoiceKey && (
-                    <div
-                      className={cn(
-                        "space-y-2 sm:col-start-1",
-                        isMobile && "col-span-full",
-                      )}
-                    >
-                      {/* Mobile: linha compacta com chevron (mesma linguagem dos
-                          outros campos) abrindo um bottom sheet. */}
-                      {isMobile ? (
-                        <button
-                          type="button"
-                          id="transaction-fatura"
-                          onClick={() => setInvoiceSheetOpen(true)}
-                          aria-haspopup="dialog"
-                          aria-expanded={invoiceSheetOpen}
-                          className="flex min-h-14 w-full items-center gap-3 py-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  {!isMobile && isCard && selectedCard && cardInvoiceKey && (
+                    <div className="space-y-2 sm:col-start-1">
+                      <FieldLabel htmlFor="transaction-fatura-desktop">
+                        Fatura
+                      </FieldLabel>
+                      {showInvoicePicker ? (
+                        <NativeSelect
+                          id="transaction-fatura-desktop"
+                          value={effectiveInvoiceKey ?? cardInvoiceKey}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            setValue(
+                              "faturaChaveOverride",
+                              next === cardInvoiceKey ? null : next,
+                              {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              },
+                            );
+                          }}
                         >
-                          <CreditCard
-                            className="h-5 w-5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-xs text-muted-foreground">
-                              Fatura
-                            </span>
-                            <span className="mt-0.5 block truncate text-base font-medium">
-                              {formatMonthTitle(
-                                effectiveInvoiceKey ?? cardInvoiceKey,
-                              )}{" "}
-                              · vence{" "}
-                              {formatDate(
-                                (effectiveInvoiceDates ?? cardInvoiceDates)!
-                                  .vencimento,
-                              ).slice(0, 5)}
-                            </span>
-                          </span>
-                          <ChevronRight
-                            className="h-4 w-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </button>
+                          {invoiceOptions.map((key) => {
+                            const dates = datasDaFatura(key, selectedCard);
+                            return (
+                              <option key={key} value={key}>
+                                {formatMonthTitle(key)} · vence{" "}
+                                {formatDate(dates.vencimento).slice(0, 5)}
+                              </option>
+                            );
+                          })}
+                        </NativeSelect>
                       ) : (
-                        <>
-                          <FieldLabel htmlFor="transaction-fatura-desktop">
-                            Fatura
-                          </FieldLabel>
-                          {showInvoicePicker ? (
-                            <NativeSelect
-                              id="transaction-fatura-desktop"
-                              value={effectiveInvoiceKey ?? cardInvoiceKey}
-                              onChange={(event) => {
-                                const next = event.target.value;
-                                setValue(
-                                  "faturaChaveOverride",
-                                  next === cardInvoiceKey ? null : next,
-                                  {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                  },
-                                );
-                              }}
-                            >
-                              {invoiceOptions.map((key) => {
-                                const dates = datasDaFatura(key, selectedCard);
-                                return (
-                                  <option key={key} value={key}>
-                                    {formatMonthTitle(key)} · vence{" "}
-                                    {formatDate(dates.vencimento).slice(0, 5)}
-                                  </option>
-                                );
-                              })}
-                            </NativeSelect>
-                          ) : (
-                            <p className="flex h-12 items-center gap-1.5 rounded-xl border border-border bg-muted/30 px-3 text-xs text-muted-foreground">
-                              <CreditCard
-                                className="h-3.5 w-3.5 shrink-0"
-                                style={{ color: selectedCard.cor }}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">
-                                {formatMonthTitle(
-                                  effectiveInvoiceKey ?? cardInvoiceKey,
-                                )}{" "}
-                                · vence{" "}
-                                {formatDate(
-                                  (effectiveInvoiceDates ?? cardInvoiceDates)!
-                                    .vencimento,
-                                ).slice(0, 5)}
-                              </span>
-                            </p>
-                          )}
-                        </>
+                        <p className="flex h-12 items-center gap-1.5 rounded-xl border border-border bg-muted/30 px-3 text-xs text-muted-foreground">
+                          <CreditCard
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: selectedCard.cor }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {formatMonthTitle(
+                              effectiveInvoiceKey ?? cardInvoiceKey,
+                            )}{" "}
+                            · vence{" "}
+                            {formatDate(
+                              (effectiveInvoiceDates ?? cardInvoiceDates)!
+                                .vencimento,
+                            ).slice(0, 5)}
+                          </span>
+                        </p>
                       )}
                       {passouDoFechamento && !faturaManual && (
                         <p className="text-xs text-amber">
