@@ -78,7 +78,7 @@ export function CardInvoiceRow({
               : `Fatura ${formatMonthTitle(event.inicio.slice(0, 7))}`}
             {/* A fatura não tem edição: o olho só sinaliza que a linha abre. */}
             <Eye
-              className="pointer-events-none ml-0 inline-block h-3.5 w-0 shrink-0 align-middle text-muted-foreground opacity-0 transition-all group-hover:ml-1 group-hover:w-3.5 group-hover:opacity-100 group-focus-within:ml-1 group-focus-within:w-3.5 group-focus-within:opacity-100 max-lg:hidden"
+              className="pointer-events-none ml-0 inline-block h-3.5 w-0 shrink-0 align-middle text-muted-foreground opacity-0 transition-all group-hover:ml-1 group-hover:w-3.5 group-hover:opacity-100 group-focus-within:ml-1 group-focus-within:w-3.5 group-focus-within:opacity-100 [@media(hover:none)]:hidden"
               aria-hidden="true"
             />
           </span>

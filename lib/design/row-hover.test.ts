@@ -110,6 +110,21 @@ describe("fatura e orçamento: ícone só no hover", () => {
   });
 });
 
+describe("ícones de ação aparecem com mouse, inclusive em tela estreita", () => {
+  const alvos = [
+    ["lançamento", classListOf(row, "pointer-events-none -mx-0.5 h-3.5")],
+    ["fatura", classListOf(invoiceRow, "pointer-events-none ml-0")],
+    ["orçamento", classListOf(budgetRow, "hover-action pointer-events-auto")],
+  ] as const;
+
+  it("não somem por largura (max-lg), só quando não há mouse", () => {
+    for (const [nome, classes] of alvos) {
+      expect(classes, nome).not.toContain("max-lg:hidden");
+      expect(classes, nome).toContain("[@media(hover:none)]:hidden");
+    }
+  });
+});
+
 describe("lista carrega mais dias ao rolar", () => {
   it("não há botão de carregar mais", () => {
     expect(page).not.toContain("Carregar mais dias");

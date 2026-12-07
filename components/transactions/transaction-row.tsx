@@ -395,7 +395,7 @@ export const TransactionRow = memo(function TransactionRow({
               </span>
               {!transaction.faturaChave && (
                 <Pencil
-                  className="pointer-events-none -mx-0.5 h-3.5 w-0 shrink-0 overflow-hidden text-muted-foreground opacity-0 transition-all group-hover/name:mx-0 group-hover/name:w-3.5 group-hover/name:opacity-100 group-focus-within/name:mx-0 group-focus-within/name:w-3.5 group-focus-within/name:opacity-100 max-lg:hidden"
+                  className="pointer-events-none -mx-0.5 h-3.5 w-0 shrink-0 overflow-hidden text-muted-foreground opacity-0 transition-all group-hover/name:mx-0 group-hover/name:w-3.5 group-hover/name:opacity-100 group-focus-within/name:mx-0 group-focus-within/name:w-3.5 group-focus-within/name:opacity-100 [@media(hover:none)]:hidden"
                   aria-hidden="true"
                 />
               )}
