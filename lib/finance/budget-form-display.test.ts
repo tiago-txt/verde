@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  aparenciaNaoPadrao,
+  alternarCartao,
+  cartaoInicialAberto,
+  cartoesComAjuste,
   opcaoDeSobraVisivel,
+  podeRealocar,
   previaDoCiclo,
   resumoDaReserva,
   resumoDoBlocoCiclo,
@@ -201,13 +204,63 @@ describe("temValorNaoPadrao", () => {
   });
 });
 
-describe("aparenciaNaoPadrao", () => {
-  it("cor e ícone padrão mantêm Aparência recolhida", () => {
-    expect(aparenciaNaoPadrao({ cor: "#34d399", icone: "Target" })).toBe(false);
+describe("cartoesComAjuste", () => {
+  const padrao = {
+    periodicidadeMeses: 1,
+    cartaoId: null,
+    origens: "todas" as const,
+    contaId: "conta-1",
+    contaPadraoId: "conta-1",
+    antecedenciaCiclos: 0,
+    sobraPolicy: "liberar" as const,
+    sobraDestinoBudgetId: null,
+    sobraApenasAoFechar: false,
+  };
+
+  it("tudo no padrão não marca nenhum cartão", () => {
+    expect(cartoesComAjuste(padrao)).toEqual([]);
+    expect(cartaoInicialAberto(padrao)).toBeNull();
   });
 
-  it("cor ou ícone diferentes abrem Aparência", () => {
-    expect(aparenciaNaoPadrao({ cor: "#38bdf8", icone: "Target" })).toBe(true);
-    expect(aparenciaNaoPadrao({ cor: "#34d399", icone: "PiggyBank" })).toBe(true);
+  it("marca o cartão de cada ajuste, na ordem da tela", () => {
+    expect(cartoesComAjuste({ ...padrao, periodicidadeMeses: 2 })).toEqual([
+      "ciclo",
+    ]);
+    expect(cartoesComAjuste({ ...padrao, origens: "cartao" })).toEqual([
+      "gastos",
+    ]);
+    expect(cartoesComAjuste({ ...padrao, sobraPolicy: "rolar" })).toEqual([
+      "reserva",
+    ]);
+    expect(
+      cartoesComAjuste({ ...padrao, cartaoId: "nu", sobraApenasAoFechar: true }),
+    ).toEqual(["ciclo", "reserva"]);
+  });
+
+  it("abre o primeiro cartão com ajuste", () => {
+    expect(
+      cartaoInicialAberto({ ...padrao, origens: "contas", sobraPolicy: "rolar" }),
+    ).toBe("gastos");
+    expect(cartaoInicialAberto({ ...padrao, sobraPolicy: "rolar" })).toBe(
+      "reserva",
+    );
+  });
+});
+
+describe("alternarCartao", () => {
+  it("abre o escolhido e fecha o anterior", () => {
+    expect(alternarCartao(null, "gastos")).toBe("gastos");
+    expect(alternarCartao("ciclo", "gastos")).toBe("gastos");
+  });
+
+  it("clicar no que está aberto fecha", () => {
+    expect(alternarCartao("gastos", "gastos")).toBeNull();
+  });
+});
+
+describe("podeRealocar", () => {
+  it("só passa para outro orçamento quando existe outro", () => {
+    expect(podeRealocar(0)).toBe(false);
+    expect(podeRealocar(1)).toBe(true);
   });
 });

@@ -3,20 +3,34 @@ import { formatDate } from "@/lib/format";
 export type CicloPeriodo = { inicio: string; fim: string };
 
 /**
- * Período comum aos orçamentos do ciclo. Só é exibido junto ao seletor quando
- * todos compartilham o mesmo intervalo: orçamentos vinculados a cartão têm
- * fechamento próprio e um rótulo único seria falso.
+ * Período do cabeçalho: o intervalo que mais orçamentos usam no ciclo.
+ *
+ * Não dá para exigir que TODOS coincidam: um orçamento bimestral continua no
+ * ciclo anterior nos meses pares, e aí o chip sumiria justamente nesses meses.
+ * O período dominante é estável e honesto — o cartão que estiver fora dele
+ * continua mostrando o próprio período.
+ *
+ * Empate: vence o intervalo mais frequente; se ainda empatar, `null` (sem
+ * rótulo único possível).
  */
-export function periodoComum(
+export function periodoDominante(
   periodos: readonly CicloPeriodo[],
 ): CicloPeriodo | null {
-  const primeiro = periodos[0];
+  if (periodos.length === 0) return null;
+
+  const contagem = new Map<string, { periodo: CicloPeriodo; total: number }>();
+  for (const periodo of periodos) {
+    const chave = `${periodo.inicio}|${periodo.fim}`;
+    const atual = contagem.get(chave);
+    if (atual) atual.total += 1;
+    else contagem.set(chave, { periodo, total: 1 });
+  }
+
+  const ordenados = [...contagem.values()].sort((a, b) => b.total - a.total);
+  const [primeiro, segundo] = ordenados;
   if (!primeiro) return null;
-  const iguais = periodos.every(
-    (periodo) =>
-      periodo.inicio === primeiro.inicio && periodo.fim === primeiro.fim,
-  );
-  return iguais ? primeiro : null;
+  if (segundo && segundo.total === primeiro.total) return null;
+  return primeiro.periodo;
 }
 
 /** "2027-01-10" + "2027-02-09" -> "10/01 a 09/02". */
@@ -25,8 +39,8 @@ export function rotuloDoPeriodo(periodo: CicloPeriodo): string {
 }
 
 /**
- * O cartão omite o período quando ele já está no cabeçalho (período comum a
- * todos): o mesmo intervalo não precisa aparecer em cada cartão.
+ * O cartão omite o período quando ele já está no cabeçalho: o mesmo intervalo
+ * não precisa aparecer duas vezes.
  */
 export function periodoDoCartaoVisivel(
   periodoDoCartao: CicloPeriodo,

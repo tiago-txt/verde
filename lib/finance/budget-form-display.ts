@@ -88,6 +88,79 @@ export function opcaoDeSobraVisivel(sobraPolicy?: BudgetSobraPolicy): {
   };
 }
 
+/** Cartões do "Mais opções" no desktop. */
+export type CartaoDeOpcoes = "ciclo" | "gastos" | "reserva";
+
+export const CARTOES_DE_OPCOES: readonly CartaoDeOpcoes[] = [
+  "ciclo",
+  "gastos",
+  "reserva",
+];
+
+export type ValoresDosCartoes = {
+  periodicidadeMeses: number;
+  cartaoId: string | null;
+  origens: BudgetOrigin;
+  contaId: string | null;
+  contaPadraoId: string | null;
+  antecedenciaCiclos: number;
+  sobraPolicy?: BudgetSobraPolicy;
+  sobraDestinoBudgetId?: string | null;
+  sobraApenasAoFechar?: boolean;
+};
+
+function cartaoForaDoPadrao(
+  cartao: CartaoDeOpcoes,
+  valores: ValoresDosCartoes,
+): boolean {
+  if (cartao === "ciclo") {
+    return valores.periodicidadeMeses !== 1 || valores.cartaoId !== null;
+  }
+  if (cartao === "gastos") return valores.origens !== "todas";
+  return (
+    valores.contaId !== valores.contaPadraoId ||
+    valores.antecedenciaCiclos !== 0 ||
+    (valores.sobraPolicy ?? "liberar") !== "liberar" ||
+    (valores.sobraDestinoBudgetId ?? null) !== null ||
+    Boolean(valores.sobraApenasAoFechar)
+  );
+}
+
+/** Cartões que merecem o ponto de "tem ajuste" na edição. */
+export function cartoesComAjuste(
+  valores: ValoresDosCartoes,
+): CartaoDeOpcoes[] {
+  return CARTOES_DE_OPCOES.filter((cartao) =>
+    cartaoForaDoPadrao(cartao, valores),
+  );
+}
+
+/**
+ * Cartão aberto ao iniciar a edição: o primeiro que tem ajuste, na ordem da
+ * tela. Sem ajuste nenhum, nada abre.
+ */
+export function cartaoInicialAberto(
+  valores: ValoresDosCartoes,
+): CartaoDeOpcoes | null {
+  return cartoesComAjuste(valores)[0] ?? null;
+}
+
+/** Clique no cartão: abre o escolhido e fecha o anterior (um por vez). */
+export function alternarCartao(
+  atual: CartaoDeOpcoes | null,
+  escolhido: CartaoDeOpcoes,
+): CartaoDeOpcoes | null {
+  return atual === escolhido ? null : escolhido;
+}
+
+/**
+ * A opção "Passar para outro orçamento" só existe quando há outro orçamento
+ * ativo para receber a sobra.
+ */
+export function podeRealocar(outrosOrcamentos: number): boolean {
+  return outrosOrcamentos > 0;
+}
+
 export type BonusParaAbrir = {
   periodicidadeMeses: number;
   cartaoId: string | null;
@@ -120,12 +193,4 @@ export function temValorNaoPadrao(valores: BonusParaAbrir): boolean {
     valores.dataInicio !== valores.ciclo ||
     valores.dataFim !== null
   );
-}
-
-/** "Aparência" abre sozinha quando cor ou ícone saíram do padrão. */
-export function aparenciaNaoPadrao(input: {
-  cor: string;
-  icone: string;
-}): boolean {
-  return input.cor !== "#34d399" || input.icone !== "Target";
 }

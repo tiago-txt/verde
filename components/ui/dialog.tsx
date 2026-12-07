@@ -30,11 +30,17 @@ function DialogContent({
   children,
   showClose = true,
   variant = "default",
+  size = "default",
   hideOverlayOnDesktop = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showClose?: boolean;
   variant?: "default" | "right-panel";
+  /**
+   * `default` = largura atual. `form` = formulário de duas colunas.
+   * Opcional: quem não passa nada continua com o tamanho de sempre.
+   */
+  size?: "default" | "form";
   hideOverlayOnDesktop?: boolean;
 }) {
   const isRightPanel = variant === "right-panel";
@@ -50,8 +56,9 @@ function DialogContent({
             : [
                 "inset-x-0 bottom-[var(--verde-sheet-bottom,0px)] max-h-[var(--verde-sheet-max-h,92dvh)] overflow-y-auto rounded-t-2xl border p-5",
                 "data-[state=open]:animate-slide-up data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom",
-                "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6",
+                "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-full sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6",
                 "sm:data-[state=open]:animate-in sm:data-[state=open]:fade-in-0 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:fade-out-0 sm:data-[state=closed]:zoom-out-95",
+                size === "form" ? "sm:max-w-3xl" : "sm:max-w-2xl",
               ],
           className,
         )}

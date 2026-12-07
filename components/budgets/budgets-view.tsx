@@ -41,7 +41,7 @@ import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import { amountClassFor } from "@/lib/design/amount-tone";
 import {
-  periodoComum,
+  periodoDominante,
   periodoDoCartaoVisivel,
   rotuloDoPeriodo,
   shouldShowBudgetSummary,
@@ -125,9 +125,10 @@ export function BudgetsView({
     (detail) => detail.resumo.id === detailId,
   ) ?? null;
 
-  // O seletor já mostra o mês; o chip só agrega o período quando é comum a
-  // todos os orçamentos (cartão vinculado tem fechamento próprio).
-  const periodo = periodoComum(
+  // O seletor já mostra o mês; o chip só agrega o período que a maioria dos
+  // orçamentos usa. Quem estiver fora dele (bimestral, cartão próprio) mostra
+  // o próprio período no cartão.
+  const periodo = periodoDominante(
     details.map((detail) => ({
       inicio: detail.resumo.inicio,
       fim: detail.resumo.fim,

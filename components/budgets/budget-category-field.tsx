@@ -14,8 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
-  PopoverTrigger,
 } from "@/components/ui/popover";
 import { CategoryIcon } from "@/components/category-icon";
 import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
@@ -190,53 +190,61 @@ export function BudgetCategoryField({
         Categorias
       </Label>
 
-      {selecionadas.length === 0 ? (
-        <p id={id} className="text-sm text-muted-foreground">
-          Nenhuma categoria escolhida.
-        </p>
-      ) : (
-        <ul id={id} className="flex flex-wrap gap-1.5">
-          {selecionadas.map((category) => (
-            <li key={category.id}>
-              <span className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface-low py-1 pl-1.5 pr-1">
-                <EntityTile
-                  kind="categoria"
-                  entity={{
-                    id: category.id,
-                    nome: category.nome,
-                    icone: category.icone,
-                    cor: category.cor,
-                  }}
-                  size="xs"
-                />
-                <span className="max-w-40 truncate text-xs">
-                  {category.nome}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => remove(category.id)}
-                  aria-label={`Remover ${category.nome}`}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
       {isMobile ? (
         <>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-12 w-full justify-start"
-            onClick={() => setOpen(true)}
-          >
-            <Plus className="h-4 w-4" />
-            Escolher categorias
-          </Button>
+          {selecionadas.length === 0 ? (
+            /* Um só controle: o botão é o próprio campo, sem texto repetindo. */
+            <button
+              id={id}
+              type="button"
+              onClick={() => setOpen(true)}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-grout bg-surface-low px-3 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-12"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Escolher categorias
+            </button>
+          ) : (
+            <div
+              id={id}
+              className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-low p-1.5"
+            >
+              {selecionadas.map((category) => (
+                <span
+                  key={category.id}
+                  className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card py-0.5 pl-1 pr-0.5"
+                >
+                  <EntityTile
+                    kind="categoria"
+                    entity={{
+                      id: category.id,
+                      nome: category.nome,
+                      icone: category.icone,
+                      cor: category.cor,
+                    }}
+                    size="xs"
+                  />
+                  <span className="max-w-40 truncate text-xs">
+                    {category.nome}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => remove(category.id)}
+                    aria-label={`Remover ${category.nome}`}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="ml-auto min-h-9 shrink-0 rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Editar
+              </button>
+            </div>
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent
               className="max-h-[min(85dvh,var(--verde-sheet-max-h,85dvh))] overflow-hidden p-0"
@@ -261,12 +269,65 @@ export function BudgetCategoryField({
         </>
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" className="justify-start">
-              <Plus className="h-4 w-4" />
-              Escolher categorias
-            </Button>
-          </PopoverTrigger>
+          <PopoverAnchor asChild>
+            {selecionadas.length === 0 ? (
+              /* O campo inteiro é o gatilho: sem botão extra ao lado. */
+              <button
+                id={id}
+                type="button"
+                onClick={() => setOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-grout bg-surface-low px-3 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Escolher categorias
+              </button>
+            ) : (
+              <div
+                id={id}
+                className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-low p-1.5"
+              >
+                {selecionadas.map((category) => (
+                  <span
+                    key={category.id}
+                    className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card py-0.5 pl-1 pr-0.5"
+                  >
+                    <EntityTile
+                      kind="categoria"
+                      entity={{
+                        id: category.id,
+                        nome: category.nome,
+                        icone: category.icone,
+                        cor: category.cor,
+                      }}
+                      size="xs"
+                    />
+                    <span className="max-w-40 truncate text-xs">
+                      {category.nome}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => remove(category.id)}
+                      aria-label={`Remover ${category.nome}`}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={open}
+                  className="ml-auto min-h-9 shrink-0 rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Editar
+                </button>
+              </div>
+            )}
+          </PopoverAnchor>
           <PopoverContent align="start" className="w-[min(92vw,520px)] p-3">
             <div className="space-y-3">
               {grid}
