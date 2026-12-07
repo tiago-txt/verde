@@ -153,8 +153,8 @@ export function BudgetFormDialog({
   const cor = watch("cor");
   const icone = watch("icone");
   const antecedencia = watch("antecedenciaCiclos");
-  const diaFechamento = watch("diaFechamento");
   const periodicidadeMeses = watch("periodicidadeMeses");
+  const dataInicio = watch("dataInicio");
   const sobraPolicy = watch("sobraPolicy");
   const destinations = useMemo(
     () =>
@@ -194,8 +194,6 @@ export function BudgetFormDialog({
     onOpenChange(false);
   }
 
-  const noCategories = categoriaIds.length === 0;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[var(--verde-sheet-max-h,92dvh)] overflow-hidden p-0 sm:max-h-[90dvh] sm:max-w-[640px]">
@@ -211,15 +209,13 @@ export function BudgetFormDialog({
             <DialogTitle className="text-base sm:text-lg">
               {budget ? "Editar orçamento" : "Novo orçamento"}
             </DialogTitle>
-            <p className="text-xs text-muted-foreground">
-              Ciclo de {formatMonthTitle(ciclo)} ·{" "}
-              {`fecha dia ${
-                Number.isFinite(diaFechamento) ? diaFechamento : "—"
-              }`}
-              {periodicidadeMeses > 1
-                ? ` · a cada ${periodicidadeMeses} meses`
-                : ""}
-            </p>
+            {/* O campo Início já mostra o mês; o subtítulo só aparece quando o
+                ciclo exibido não é o mês de início do orçamento. */}
+            {dataInicio !== ciclo && (
+              <p className="text-xs text-muted-foreground">
+                {formatMonthTitle(ciclo)}
+              </p>
+            )}
           </DialogHeader>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
@@ -277,11 +273,11 @@ export function BudgetFormDialog({
                     </NativeSelect>
                   )}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {periodicidadeMeses > 1
-                    ? `O orçamento aparece a cada ${periodicidadeMeses} meses.`
-                    : "Um orçamento por mês."}
-                </p>
+                {periodicidadeMeses > 1 && (
+                  <p className="text-xs text-muted-foreground">
+                    {`O orçamento aparece a cada ${periodicidadeMeses} meses.`}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -503,11 +499,6 @@ export function BudgetFormDialog({
                   })
                 )}
               </div>
-              {noCategories && (
-                <p className="text-xs text-warning">
-                  Escolha pelo menos uma categoria de despesa.
-                </p>
-              )}
               {categories.some(
                 ({ categoria }) =>
                   categoria.blockedBy &&
@@ -790,7 +781,7 @@ export function BudgetFormDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={formState.isSubmitting || noCategories}>
+            <Button type="submit" disabled={formState.isSubmitting}>
               {formState.isSubmitting && (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}

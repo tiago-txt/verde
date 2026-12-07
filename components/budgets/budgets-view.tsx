@@ -39,6 +39,13 @@ import { addMonths } from "@/lib/dates";
 import { formatCurrency, formatDate, formatMonthTitle } from "@/lib/format";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
+import { amountClassFor } from "@/lib/design/amount-tone";
+import {
+  periodoComum,
+  periodoDoCartaoVisivel,
+  rotuloDoPeriodo,
+  shouldShowBudgetSummary,
+} from "@/lib/design/budget-cycle-display";
 
 type BudgetsViewProps = {
   ciclo: string;
@@ -117,6 +124,15 @@ export function BudgetsView({
   const selectedDetail = details.find(
     (detail) => detail.resumo.id === detailId,
   ) ?? null;
+
+  // O seletor já mostra o mês; o chip só agrega o período quando é comum a
+  // todos os orçamentos (cartão vinculado tem fechamento próprio).
+  const periodo = periodoComum(
+    details.map((detail) => ({
+      inicio: detail.resumo.inicio,
+      fim: detail.resumo.fim,
+    })),
+  );
 
   useEffect(() => {
     if (!initialBudgetId || openedInitial.current) return;
@@ -274,19 +290,22 @@ export function BudgetsView({
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => {
-            returnAfterForm.current = false;
-            scopePending.current = false;
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">Novo orçamento</span>
-          <span className="sm:hidden">Novo</span>
-        </Button>
+        {/* Sem dados a ação fica só no estado vazio. */}
+        {details.length > 0 && (
+          <Button
+            type="button"
+            onClick={() => {
+              returnAfterForm.current = false;
+              scopePending.current = false;
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Novo orçamento</span>
+            <span className="sm:hidden">Novo</span>
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -318,9 +337,9 @@ export function BudgetsView({
           </Button>
         </div>
 
-        <Badge variant="secondary">
-          Ciclo de {formatMonthTitle(ciclo)}
-        </Badge>
+        {periodo && (
+          <Badge variant="secondary">{rotuloDoPeriodo(periodo)}</Badge>
+        )}
 
         <Button
           type="button"
@@ -361,23 +380,30 @@ export function BudgetsView({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Total label="Limites" value={totals.limites} />        <Total label="Gastos" value={totals.gastos} tone="text-destructive" />
-        <Total
-          label="Restantes"
-          value={totals.restantes}
-          tone="text-success"
-        />
-        <Total
-          label="Estourado"
-          value={totals.estouro}
-          tone={totals.estouro > 0 ? "text-destructive" : undefined}
-        >
-          {totals.estouro > 0 && (
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </Total>
-      </div>
+      {shouldShowBudgetSummary(details.length) && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Total label="Limites" value={totals.limites} />
+          <Total
+            label="Gastos"
+            value={totals.gastos}
+            tone={amountClassFor(totals.gastos, "negative")}
+          />
+          <Total
+            label="Restantes"
+            value={totals.restantes}
+            tone={amountClassFor(totals.restantes)}
+          />
+          <Total
+            label="Estourado"
+            value={totals.estouro}
+            tone={amountClassFor(totals.estouro, "negative")}
+          >
+            {totals.estouro > 0 && (
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </Total>
+        </div>
+      )}
 
       {details.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-6">
@@ -460,8 +486,11 @@ export function BudgetsView({
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(summary.inicio).slice(0, 5)} a{" "}
-                      {formatDate(summary.fim).slice(0, 5)} ·{" "}
+                      {periodoDoCartaoVisivel(
+                        { inicio: summary.inicio, fim: summary.fim },
+                        periodo,
+                      ) &&
+                        `${rotuloDoPeriodo({ inicio: summary.inicio, fim: summary.fim })} · `}
                       fecha {formatDate(summary.fechamento).slice(0, 5)}
                     </p>
                   </div>
