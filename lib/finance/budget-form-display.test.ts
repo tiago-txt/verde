@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  alternarCartao,
-  cartaoInicialAberto,
-  cartoesComAjuste,
   opcaoDeSobraVisivel,
+  ordenarComSelecionadasPrimeiro,
   podeRealocar,
   previaDoCiclo,
   resumoDaReserva,
@@ -204,63 +202,31 @@ describe("temValorNaoPadrao", () => {
   });
 });
 
-describe("cartoesComAjuste", () => {
-  const padrao = {
-    periodicidadeMeses: 1,
-    cartaoId: null,
-    origens: "todas" as const,
-    contaId: "conta-1",
-    contaPadraoId: "conta-1",
-    antecedenciaCiclos: 0,
-    sobraPolicy: "liberar" as const,
-    sobraDestinoBudgetId: null,
-    sobraApenasAoFechar: false,
-  };
-
-  it("tudo no padrão não marca nenhum cartão", () => {
-    expect(cartoesComAjuste(padrao)).toEqual([]);
-    expect(cartaoInicialAberto(padrao)).toBeNull();
-  });
-
-  it("marca o cartão de cada ajuste, na ordem da tela", () => {
-    expect(cartoesComAjuste({ ...padrao, periodicidadeMeses: 2 })).toEqual([
-      "ciclo",
-    ]);
-    expect(cartoesComAjuste({ ...padrao, origens: "cartao" })).toEqual([
-      "gastos",
-    ]);
-    expect(cartoesComAjuste({ ...padrao, sobraPolicy: "rolar" })).toEqual([
-      "reserva",
-    ]);
-    expect(
-      cartoesComAjuste({ ...padrao, cartaoId: "nu", sobraApenasAoFechar: true }),
-    ).toEqual(["ciclo", "reserva"]);
-  });
-
-  it("abre o primeiro cartão com ajuste", () => {
-    expect(
-      cartaoInicialAberto({ ...padrao, origens: "contas", sobraPolicy: "rolar" }),
-    ).toBe("gastos");
-    expect(cartaoInicialAberto({ ...padrao, sobraPolicy: "rolar" })).toBe(
-      "reserva",
-    );
-  });
-});
-
-describe("alternarCartao", () => {
-  it("abre o escolhido e fecha o anterior", () => {
-    expect(alternarCartao(null, "gastos")).toBe("gastos");
-    expect(alternarCartao("ciclo", "gastos")).toBe("gastos");
-  });
-
-  it("clicar no que está aberto fecha", () => {
-    expect(alternarCartao("gastos", "gastos")).toBeNull();
-  });
-});
-
 describe("podeRealocar", () => {
   it("só passa para outro orçamento quando existe outro", () => {
     expect(podeRealocar(0)).toBe(false);
     expect(podeRealocar(1)).toBe(true);
+  });
+});
+
+describe("ordenarComSelecionadasPrimeiro", () => {
+  const item = (id: string) => ({ categoria: { id } });
+
+  it("sem seleção mantém a ordem original", () => {
+    const itens = [item("a"), item("b"), item("c")];
+    expect(ordenarComSelecionadasPrimeiro(itens, [])).toEqual(itens);
+  });
+
+  it("sobe as selecionadas mantendo a ordem entre elas", () => {
+    const itens = [item("a"), item("b"), item("c"), item("d")];
+    const r = ordenarComSelecionadasPrimeiro(itens, ["c", "a"]);
+    expect(r.map((x) => x.categoria.id)).toEqual(["a", "c", "b", "d"]);
+  });
+
+  it("não duplica nem perde itens", () => {
+    const itens = [item("a"), item("b")];
+    const r = ordenarComSelecionadasPrimeiro(itens, ["b"]);
+    expect(r).toHaveLength(2);
+    expect(new Set(r.map((x) => x.categoria.id)).size).toBe(2);
   });
 });
