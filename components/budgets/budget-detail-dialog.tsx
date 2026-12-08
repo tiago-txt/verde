@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -72,6 +72,7 @@ export function BudgetDetailDialog({
   const [moveOpen, setMoveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const moveRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -80,6 +81,13 @@ export function BudgetDetailDialog({
       setError(null);
     }
   }, [open]);
+
+  // O bloco fica no fim do painel, abaixo da dobra em telas baixas: sem rolar
+  // até ele, abrir "Mover ciclo" parece não fazer nada.
+  useEffect(() => {
+    if (!moveOpen) return;
+    moveRef.current?.scrollIntoView({ block: "nearest" });
+  }, [moveOpen]);
 
   if (!detail) return null;
 
@@ -493,7 +501,10 @@ export function BudgetDetailDialog({
             )}
 
             {moveOpen && (
-              <div className="space-y-2 rounded-lg border border-border p-3">
+              <div
+                ref={moveRef}
+                className="space-y-2 rounded-lg border border-border p-3"
+              >
                 <p className="text-xs font-medium">
                   Mover este ciclo de mês
                 </p>
