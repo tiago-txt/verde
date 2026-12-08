@@ -34,6 +34,8 @@ import { cn } from "@/lib/utils";
 import { reportTransactionsHref, type ReportFilters } from "@/lib/finance/report-filters";
 import { formatCurrency, formatDate, formatMonthTitle } from "@/lib/format";
 import { NumberSource } from "@/components/dashboard/number-source";
+import { amountClassFor } from "@/lib/design/amount-tone";
+import { shouldShowVariation } from "@/lib/design/dashboard-display";
 
 export const metadata = { title: "Visão geral" };
 
@@ -182,14 +184,14 @@ async function BalanceBlock({
             {formatCurrency(data.total)}
           </p>
           <p className="text-xs text-muted-foreground">
-            Contas operacionais + investimentos, em {formatDate(data.asOf)}.
+            em {formatDate(data.asOf)}.
           </p>
         </div>
         <dl className="space-y-1 text-xs text-muted-foreground">
           <div className="flex justify-between gap-2">
             <dt>
               {projection.modo === "realizado" ? "Fechamento" : "Previsto"} até
-              fim de {formatMonthTitle(month)} (escopo total)
+              o fim do mês (escopo total)
             </dt>
             <dd className="tabular text-on-surface">
               {formatCurrency(projection.saldo)}
@@ -205,13 +207,24 @@ async function BalanceBlock({
           </div>
           <div className="flex justify-between gap-2">
             <dt>Fatura atual / em aberto</dt>
-            <dd className="tabular text-amber">
+            <dd
+              className={cn(
+                "tabular",
+                // Dívida é alerta (âmbar); zero fica neutro.
+                data.currentInvoiceDebt > 0 ? "text-amber" : undefined,
+              )}
+            >
               {formatCurrency(data.currentInvoiceDebt)}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>Parcelas futuras (compras feitas)</dt>
-            <dd className="tabular text-amber">
+            <dd
+              className={cn(
+                "tabular",
+                data.futureInstallmentsDebt > 0 ? "text-amber" : undefined,
+              )}
+            >
               {formatCurrency(data.futureInstallmentsDebt)}
             </dd>
           </div>
@@ -264,9 +277,8 @@ function Variation({
   value: number | null;
   invert?: boolean;
 }) {
-  if (value === null) {
-    return <span className="text-xs text-muted-foreground">novo</span>;
-  }
+  // Sem base de comparação, o percentual não diz nada: some por completo.
+  if (value === null || !shouldShowVariation(value)) return null;
   const positive = value >= 0;
   const good = invert ? !positive : positive;
   return (
@@ -299,6 +311,7 @@ async function MonthBlock({
   const data = await getDashboardMonth(workspaceId, month, cardBasis);
   const { expenseVariation, incomeVariation, result } = data;
   const ratio = monthRatio(result.receitas, result.despesas);
+  const semMovimento = result.receitas === 0 && result.despesas === 0;
 
   return (
     <Card className="flex h-full flex-col">
@@ -330,7 +343,12 @@ async function MonthBlock({
           <div className="relative min-w-0 overflow-hidden rounded-lg border border-grout bg-forest-container/60 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
             <span className="absolute inset-x-0 top-0 h-1 bg-income-accent" aria-hidden="true" />
             <p className="text-xs text-muted-foreground">Receitas</p>
-            <p className="tabular truncate text-lg font-semibold text-success">
+            <p
+              className={cn(
+                "tabular truncate text-lg font-semibold",
+                amountClassFor(result.receitas),
+              )}
+            >
               {formatCurrency(result.receitas)}
             </p>
             <Variation value={incomeVariation} />
@@ -338,7 +356,12 @@ async function MonthBlock({
           <div className="relative min-w-0 overflow-hidden rounded-lg border border-grout bg-forest-container/60 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
             <span className="absolute inset-x-0 top-0 h-1 bg-expense-accent" aria-hidden="true" />
             <p className="text-xs text-muted-foreground">Despesas</p>
-            <p className="tabular truncate text-lg font-semibold text-expense-value">
+            <p
+              className={cn(
+                "tabular truncate text-lg font-semibold",
+                amountClassFor(result.despesas, "negative"),
+              )}
+            >
               {formatCurrency(result.despesas)}
             </p>
             <Variation value={expenseVariation} invert />
@@ -353,9 +376,15 @@ async function MonthBlock({
             />
             <p className="text-xs text-muted-foreground">Resultado do mês</p>
             <p
-              className={`tabular truncate text-lg font-semibold ${
-                result.saldo >= 0 ? "text-result-accent" : "text-destructive"
-              }`}
+              className={cn(
+                "tabular truncate text-lg font-semibold",
+                // O resultado positivo é verde; zero fica neutro e negativo vermelho.
+                result.saldo === 0
+                  ? undefined
+                  : result.saldo > 0
+                    ? "text-result-accent"
+                    : "text-destructive",
+              )}
             >
               {formatCurrency(result.saldo)}
             </p>
@@ -365,69 +394,8 @@ async function MonthBlock({
           </div>
         </div>
 
-        <div className="mt-auto rounded-lg border border-grout bg-forest-container/50 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="label-caps text-outline">
-              Comprometimento da receita
-            </span>
-            <span
-              className={cn(
-                "tabular text-sm font-semibold",
-                ratio.excedeu ? "text-destructive" : "text-result-accent",
-              )}
-            >
-              {ratio.vazio ? "—" : `${ratio.comprometidoPct.toFixed(1)}%`}
-            </span>
-          </div>
-          <div
-            role="img"
-            aria-label={
-              ratio.vazio
-                ? "Sem receitas ou despesas no mês"
-                : `Receitas ${Math.round(ratio.receitaShare * 100)}% e despesas ${Math.round(
-                    ratio.despesaShare * 100,
-                  )}% do total`
-            }
-            className="mt-2 flex h-2 overflow-hidden rounded-full border border-grout/60 bg-forest-highest"
-          >
-            {!ratio.vazio && (
-              <>
-                <span
-                  className="h-full bg-income-accent"
-                  style={{ width: `${ratio.receitaShare * 100}%` }}
-                />
-                <span
-                  className="h-full bg-expense-accent"
-                  style={{ width: `${ratio.despesaShare * 100}%` }}
-                />
-              </>
-            )}
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {ratio.vazio ? (
-              "Sem movimento no mês."
-            ) : ratio.excedeu ? (
-              <>
-                Despesas superam receitas em{" "}
-                <span className="tabular font-medium text-destructive">
-                  {formatCurrency(Math.abs(ratio.economia))}
-                </span>
-                .
-              </>
-            ) : (
-              <>
-                Economia do mês:{" "}
-                <span className="tabular font-medium text-result-accent">
-                  {formatCurrency(ratio.economia)}
-                </span>
-                .
-              </>
-            )}
-          </p>
-        </div>
-
-        {result.receitas === 0 && result.despesas === 0 && (
-          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {semMovimento ? (
+          <p className="mt-auto flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-grout p-3 text-xs text-muted-foreground max-sm:rounded-none max-sm:border-0 max-sm:p-0">
             Nenhum movimento neste mês.
             <Link
               href={`/lancamentos?novo=1&mes=${month}`}
@@ -436,6 +404,57 @@ async function MonthBlock({
               Lançar agora
             </Link>
           </p>
+        ) : (
+          <div className="mt-auto rounded-lg border border-grout bg-forest-container/50 p-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="label-caps text-outline">
+                Comprometimento da receita
+              </span>
+              <span
+                className={cn(
+                  "tabular text-sm font-semibold",
+                  ratio.excedeu ? "text-destructive" : "text-result-accent",
+                )}
+              >
+                {ratio.comprometidoPct.toFixed(1)}%
+              </span>
+            </div>
+            <div
+              role="img"
+              aria-label={`Receitas ${Math.round(ratio.receitaShare * 100)}% e despesas ${Math.round(
+                ratio.despesaShare * 100,
+              )}% do total`}
+              className="mt-2 flex h-2 overflow-hidden rounded-full border border-grout/60 bg-forest-highest"
+            >
+              <span
+                className="h-full bg-income-accent"
+                style={{ width: `${ratio.receitaShare * 100}%` }}
+              />
+              <span
+                className="h-full bg-expense-accent"
+                style={{ width: `${ratio.despesaShare * 100}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {ratio.excedeu ? (
+                <>
+                  Despesas superam receitas em{" "}
+                  <span className="tabular font-medium text-destructive">
+                    {formatCurrency(Math.abs(ratio.economia))}
+                  </span>
+                  .
+                </>
+              ) : (
+                <>
+                  Economia do mês:{" "}
+                  <span className="tabular font-medium text-result-accent">
+                    {formatCurrency(ratio.economia)}
+                  </span>
+                  .
+                </>
+              )}
+            </p>
+          </div>
         )}
       </CardContent>
     </Card>
@@ -641,7 +660,12 @@ async function CardsBlock({ workspaceId }: { workspaceId: string }) {
                     {card.currentInvoice.status}
                   </Badge>
                 </div>
-                <p className="tabular text-sm font-semibold">
+                <p
+                  className={cn(
+                    "tabular text-sm font-semibold",
+                    amountClassFor(card.currentInvoice.restante),
+                  )}
+                >
                   {formatCurrency(card.currentInvoice.restante)}
                 </p>
                 <p className="text-xs text-muted-foreground">

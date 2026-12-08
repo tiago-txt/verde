@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { BudgetCycleSummary } from "@/lib/db/queries/budgets";
-import { formatCurrency, formatMonthTitle } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import { BudgetProgress } from "./budget-progress";
@@ -29,12 +29,7 @@ export function BudgetCycleOverview({
   return (
     <Card className={cn("space-y-3 p-4", className)}>
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold">{title}</p>
-          <p className="text-xs text-muted-foreground">
-            {formatMonthTitle(ciclo)}
-          </p>
-        </div>
+        <p className="text-sm font-semibold">{title}</p>
         <Link
           href={`/limite-de-gastos?ciclo=${ciclo}`}
           className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline max-sm:min-h-12"

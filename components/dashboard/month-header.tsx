@@ -43,11 +43,11 @@ export function DashboardMonthHeader({ month }: { month: string }) {
         <Button asChild variant="outline" className="h-11 max-sm:h-12">
           <a href="/relatorios">Relatórios</a>
         </Button>
-        <Button asChild className="h-11 max-sm:h-12">
+        {/* No mobile a barra inferior já tem o "+": o botão do cabeçalho some. */}
+        <Button asChild className="hidden h-11 sm:inline-flex">
           <a href={`/lancamentos?novo=1&mes=${month}`}>
             <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Novo lançamento</span>
-            <span className="sm:hidden">Novo</span>
+            <span>Novo lançamento</span>
           </a>
         </Button>
       </div>
