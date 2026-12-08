@@ -22,6 +22,7 @@ import {
   getBudgetCycleDetail,
   getDefaultBudgetAccountId,
   loadBudgetSeries,
+  seriesTemGasto,
 } from "@/lib/db/queries/budgets";
 import { listAllCategories } from "@/lib/db/queries/categories";
 import { getTransactionRaw } from "@/lib/db/queries/transactions";
@@ -838,13 +839,15 @@ export async function deleteBudgetAction(input: {
 }
 
 /**
- * Move o ciclo escolhido e os seguintes em ±1 mês.
+ * Move o orçamento em ±1 mês.
  *
- * Série mensal: o ciclo escolhido sai do mês onde está e tudo o que vem
- * depois (vigências, exceções, fechamentos e overrides) anda um ciclo junto;
- * o fim da série é estendido. Assim "janeiro passa a ser fevereiro" e o mês
- * de origem fica vazio, sem que nenhum ciclo anterior seja reescrito.
- * Adiantar só é permitido no primeiro ciclo, então desloca a série inteira.
+ * Série mensal: o ciclo escolhido e os seguintes andam um mês; o mês de
+ * origem fica vazio (exceção restorável) e os anteriores não mudam.
+ *
+ * Série com ciclos longos (bimestral, trimestral…): deslocar só uma
+ * ocorrência quebraria o alinhamento (jan/mar/mai viraria fev/mar/mai), então
+ * a série inteira anda um mês — jan/mar/mai vira fev/abr/jun. Isso só é
+ * aceito quando nenhum ciclo teve gasto.
  */
 export async function moveBudgetCycleAction(
   input: BudgetMoveInput,
@@ -870,6 +873,7 @@ export async function moveBudgetCycleAction(
   const detail = getBudgetCycleDetail(workspaceId, budgetId, ciclo);
   if (!detail) return fail("Não foi possível consultar o ciclo.");
 
+  const longo = resolved.periodicidadeMeses !== 1;
   const motivo = motivoParaNaoMoverCiclo({
     ciclo,
     dataInicio: series.dataInicio,
@@ -878,12 +882,15 @@ export async function moveBudgetCycleAction(
     periodicidadeMeses: resolved.periodicidadeMeses,
     gastoDoCiclo: detail.resumo.gasto,
     cicloAjustado: Boolean(resolved.exception) || resolved.fechado,
+    gastoNaSerie: longo ? seriesTemGasto(workspaceId, budgetId) : false,
   });
-  if (motivo) return fail(mensagemMotivoNaoMover(motivo, delta));
+  if (motivo) return fail(mensagemMotivoNaoMover(motivo));
 
   const destino = addMonths(ciclo, delta);
+  // Em ciclos longos a série inteira anda; no mensal só o início ao adiantar.
+  const deslocaSerie = longo || delta < 0;
+  const novoInicio = deslocaSerie ? addMonths(series.dataInicio, delta) : series.dataInicio;
   // Série sem fim continua sem fim: o deslocamento nunca inventa um prazo.
-  const novoInicio = delta < 0 ? destino : series.dataInicio;
   const novoFim = series.dataFim ? addMonths(series.dataFim, delta) : null;
   if (novoFim && novoFim < destino) {
     return fail("Não há espaço para mover este ciclo.");
@@ -892,16 +899,19 @@ export async function moveBudgetCycleAction(
   const conflict = conflictError(
     workspaceId,
     resolved.categoriaIds,
-    delta > 0 ? ciclo : destino,
-    delta > 0 ? (novoFim ?? destino) : (series.dataFim ?? destino),
+    deslocaSerie ? novoInicio : ciclo,
+    deslocaSerie ? (novoFim ?? addMonths(ciclo, 24)) : (novoFim ?? destino),
     series.id,
   );
   if (conflict) return fail(conflict);
 
+  // Em série longa tudo andam; no mensal, do ciclo escolhido em diante.
+  const limite = deslocaSerie ? series.dataInicio : ciclo;
+
   try {
     db.transaction((tx) => {
-      // Tudo o que está no mês escolhido ou depois anda junto. A ordem de
-      // atualização evita colisão com os índices únicos (budget_id, ciclo).
+      // Tudo o que está no marco ou depois anda junto. A ordem de atualização
+      // evita colisão com os índices únicos (budget_id, ciclo).
       const ordem = delta > 0 ? desc : asc;
 
       const versions = tx
@@ -911,7 +921,7 @@ export async function moveBudgetCycleAction(
           and(
             eq(budgetVersions.workspaceId, workspaceId),
             eq(budgetVersions.budgetId, series.id),
-            gte(budgetVersions.vigenteApartir, ciclo),
+            gte(budgetVersions.vigenteApartir, limite),
           ),
         )
         .orderBy(ordem(budgetVersions.vigenteApartir))
@@ -930,7 +940,7 @@ export async function moveBudgetCycleAction(
           and(
             eq(budgetCycleExceptions.workspaceId, workspaceId),
             eq(budgetCycleExceptions.budgetId, series.id),
-            gte(budgetCycleExceptions.ciclo, ciclo),
+            gte(budgetCycleExceptions.ciclo, limite),
           ),
         )
         .orderBy(ordem(budgetCycleExceptions.ciclo))
@@ -949,7 +959,7 @@ export async function moveBudgetCycleAction(
           and(
             eq(budgetCycleClosures.workspaceId, workspaceId),
             eq(budgetCycleClosures.budgetId, series.id),
-            gte(budgetCycleClosures.ciclo, ciclo),
+            gte(budgetCycleClosures.ciclo, limite),
           ),
         )
         .orderBy(ordem(budgetCycleClosures.ciclo))
@@ -968,7 +978,7 @@ export async function moveBudgetCycleAction(
           and(
             eq(budgetOverrides.workspaceId, workspaceId),
             eq(budgetOverrides.budgetId, series.id),
-            gte(budgetOverrides.ciclo, ciclo),
+            gte(budgetOverrides.ciclo, limite),
           ),
         )
         .orderBy(ordem(budgetOverrides.ciclo))
@@ -985,7 +995,7 @@ export async function moveBudgetCycleAction(
           .run();
       }
 
-      if (delta > 0) {
+      if (delta > 0 && !deslocaSerie) {
         // O mês de origem fica vazio, mas restorável: excluir não apaga nada.
         upsertException(tx, workspaceId, series.id, ciclo, "excluido", null);
       }

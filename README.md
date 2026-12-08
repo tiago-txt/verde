@@ -73,13 +73,15 @@ Sem Redis, sem Postgres, sem serviços externos. Tudo em um container.
   ajustar valor/categorias/fechamento ou excluir só um mês, com restauração.
   Um ciclo longo aparece também nos meses intermediários, mesmo que não sejam
   o mês inicial.
-  **Mover ciclo** (Adiar/Adiantar) tira o envelope de um mês e desloca o
-  orçamento a partir dele: o mês de origem fica vazio (vira exceção
-  restorável) e tudo o que vem depois (vigências, exceções e fechamentos)
-  anda um ciclo junto, com o fim estendido. É uma operação situacional: só
-  vale para orçamento **mensal**, de um ciclo que ainda **não teve gasto** e
-  sem ajuste próprio (valor alterado ou fechamento). Adiantar só é permitido
-  no primeiro ciclo da série. Nenhum mês anterior é reescrito.
+  **Mover ciclo** (Adiar/Adiantar) desloca o orçamento em um mês. Em
+  orçamento **mensal** o ciclo escolhido sai do mês e os seguintes andam
+  junto (o mês de origem fica vazio como exceção restorável), sem tocar nos
+  anteriores; adiantar só vale no primeiro ciclo da série. Em orçamento com
+  ciclos longos (bimestral, trimestral…), mover uma ocorrência quebraria o
+  alinhamento, então a **série inteira** anda um mês (jan/mar/mai vira
+  fev/abr/jun). É uma operação situacional: nos dois casos exige que o
+  orçamento ainda **não tenha gasto** e, no mensal, sem ajuste próprio no
+  ciclo (valor alterado ou fechamento).
   Quando o envelope estoura ou é consumido, a linha permanece visível com
   reserva R$ 0,00, barra vermelha e o resultado final; ela nunca some por
   `restante <= 0`. A reserva é o **restante** do ciclo (`limite − gasto`) na

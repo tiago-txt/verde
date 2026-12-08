@@ -300,20 +300,21 @@ export function cicloDaData(
 export type MotivoNaoMoverCiclo =
   | "cicloPassado"
   | "gasto"
-  | "periodicidade"
+  | "gastoNaSerie"
   | "adiantarForaDoInicio"
   | "ajustes";
 
 /**
- * Adiar/adiantar um ciclo é uma operação bem situacional sobre um orçamento
- * mensal ainda sem uso: o ciclo escolhido sai do mês e ele e os seguintes
- * passam a acontecer um mês depois (adiar) ou antes (adiantar). Ciclos
- * anteriores nunca são reescritos.
+ * Adiar/adiantar um ciclo move o orçamento em um mês.
  *
- * Adiar só mexe de fato no ciclo escolhido, porque os meses seguintes têm o
- * mesmo envelope; a exceção restorável no mês de origem é o que o mantém
- * vazio. Adiantar precisa que o ciclo seja o primeiro da série: o mês de
- * destino pertence, senão, ao ciclo anterior.
+ * Em série **mensal** o envelope do ciclo sai do mês e tudo o que vem depois
+ * anda junto; os ciclos anteriores não mudam. Adiantar exige que o ciclo seja
+ * o primeiro da série, para não escrever em um mês que já tem ciclo.
+ *
+ * Em série com periodicidade maior que 1 mês os ciclos não são contíguos
+ * (bimestral = jan, mar, mai…), então mover só uma ocorrência quebraria o
+ * alinhamento. Nesses casos a série inteira anda um mês (jan/mar/mai vira
+ * fev/abr/jun), o que só é seguro quando nenhum ciclo teve gasto.
  */
 export function motivoParaNaoMoverCiclo(fatos: {
   ciclo: string;
@@ -323,11 +324,14 @@ export function motivoParaNaoMoverCiclo(fatos: {
   periodicidadeMeses: number;
   gastoDoCiclo: number;
   cicloAjustado: boolean;
+  /** Algum ciclo da série já teve gasto (só consultado em séries longas). */
+  gastoNaSerie: boolean;
 }): MotivoNaoMoverCiclo | null {
-  if (fatos.ciclo < fatos.mesAtual) return "cicloPassado";
   if (normalizarPeriodicidade(fatos.periodicidadeMeses) !== 1) {
-    return "periodicidade";
+    if (fatos.gastoNaSerie) return "gastoNaSerie";
+    return null;
   }
+  if (fatos.ciclo < fatos.mesAtual) return "cicloPassado";
   if (fatos.delta < 0 && fatos.ciclo !== fatos.dataInicio) {
     return "adiantarForaDoInicio";
   }
@@ -337,19 +341,14 @@ export function motivoParaNaoMoverCiclo(fatos: {
 }
 
 /** Texto único do motivo, usado pela tela e pela action. */
-export function mensagemMotivoNaoMover(
-  motivo: MotivoNaoMoverCiclo,
-  delta: -1 | 1,
-): string {
+export function mensagemMotivoNaoMover(motivo: MotivoNaoMoverCiclo): string {
   switch (motivo) {
     case "cicloPassado":
       return "Ciclos passados não mudam de mês.";
     case "gasto":
       return "Este ciclo já tem gastos. Mova apenas um ciclo sem uso.";
-    case "periodicidade":
-      return delta < 0
-        ? "Só orçamentos mensais podem ser adiantados."
-        : "Só orçamentos mensais podem ser adiados.";
+    case "gastoNaSerie":
+      return "Este orçamento já teve gastos em algum ciclo. Mova apenas orçamentos sem uso.";
     case "adiantarForaDoInicio":
       return "O mês anterior já tem o ciclo deste orçamento. Só o primeiro ciclo pode ser adiantado.";
     case "ajustes":

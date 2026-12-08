@@ -1123,6 +1123,37 @@ export function getBudgetCycleDetail(
   };
 }
 
+/**
+ * O orçamento já teve gasto em algum ciclo? Usado pelo movimento de série
+ * com ciclos longos, onde deslocar o alinhamento inteiro mudaria o mês de
+ * compras já registradas.
+ */
+export function seriesTemGasto(
+  workspaceId: string,
+  budgetId: string,
+): boolean {
+  const series = loadBudgetSeries(workspaceId, {
+    incluirArquivados: true,
+  }).find((row) => row.id === budgetId);
+  if (!series) return false;
+
+  const categoriesById = categoryInfoMap(workspaceId);
+  const fim = series.dataFim ?? addMonths(currentMonth(), 24);
+  const pares: SpendingPair[] = [];
+  for (let ciclo = series.dataInicio; ciclo <= fim; ciclo = addMonths(ciclo, 1)) {
+    const budget = toResolvedBudget(series, ciclo, categoriesById);
+    if (budget) pares.push({ budget, ciclo });
+    if (pares.length >= 240) break;
+  }
+  if (pares.length === 0) return false;
+
+  const spending = loadSpending(workspaceId, pares, {
+    seriesByBudgetId: new Map([[series.id, series]]),
+    categoriesById,
+  });
+  return [...spending.values()].some((entry) => entry.info.gasto !== 0);
+}
+
 /** IDs de orçamentos com exceção "excluido" no ciclo. */
 export function listExcludedBudgetCycles(
   workspaceId: string,

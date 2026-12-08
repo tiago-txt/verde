@@ -44,7 +44,7 @@ import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import { purchaseEditHref } from "@/lib/navigation/overlays";
 import { BudgetProgress } from "./budget-progress";
-import { descricaoDoPeriodo } from "./budget-period";
+import { descricaoDoPeriodo, periodicidadeLabel } from "./budget-period";
 
 type BudgetDetailDialogProps = {
   detail: BudgetCycleDetail | null;
@@ -107,24 +107,20 @@ export function BudgetDetailDialog({
   const automaticReleased =
     !summary.fechado && !summary.sobraApenasAoFechar && cycleEnded;
 
-  const motivoAdiar = motivoParaNaoMoverCiclo({
+  const cicloLongo = summary.periodicidadeMeses !== 1;
+  const fatos = {
     ciclo: summary.ciclo,
     dataInicio: summary.dataInicio,
     mesAtual: todayISO().slice(0, 7),
-    delta: 1,
     periodicidadeMeses: summary.periodicidadeMeses,
     gastoDoCiclo: summary.gasto,
     cicloAjustado: Boolean(summary.exception) || summary.fechado,
-  });
-  const motivoAdiantar = motivoParaNaoMoverCiclo({
-    ciclo: summary.ciclo,
-    dataInicio: summary.dataInicio,
-    mesAtual: todayISO().slice(0, 7),
-    delta: -1,
-    periodicidadeMeses: summary.periodicidadeMeses,
-    gastoDoCiclo: summary.gasto,
-    cicloAjustado: Boolean(summary.exception) || summary.fechado,
-  });
+    // A visão mensal só conhece o gasto deste ciclo; para série longa, um gasto
+    // no ciclo já bloqueia (não adianta consultar o resto sem um endpoint).
+    gastoNaSerie: cicloLongo ? summary.gasto !== 0 : false,
+  } as const;
+  const motivoAdiar = motivoParaNaoMoverCiclo({ ...fatos, delta: 1 });
+  const motivoAdiantar = motivoParaNaoMoverCiclo({ ...fatos, delta: -1 });
 
   function mover(delta: -1 | 1) {
     run(
@@ -135,8 +131,9 @@ export function BudgetDetailDialog({
           delta,
         }),
       {
-        success:
-          delta > 0
+        success: cicloLongo
+          ? `Orçamento movido um mês.`
+          : delta > 0
             ? `Ciclo movido para ${formatMonthTitle(addMonths(summary.ciclo, 1))}.`
             : `Ciclo movido para ${formatMonthTitle(addMonths(summary.ciclo, -1))}.`,
         close: true,
@@ -505,12 +502,11 @@ export function BudgetDetailDialog({
                 ref={moveRef}
                 className="space-y-2 rounded-lg border border-border p-3"
               >
-                <p className="text-xs font-medium">
-                  Mover este ciclo de mês
-                </p>
+                <p className="text-xs font-medium">Mover o orçamento de mês</p>
                 <p className="text-xs text-muted-foreground">
-                  O ciclo sai de {formatMonthTitle(summary.ciclo)} e os
-                  seguintes andam um mês junto. Ciclos anteriores não mudam.
+                  {cicloLongo
+                    ? `O orçamento é ${periodicidadeLabel(summary.periodicidadeMeses).toLowerCase()} e todos os ciclos andam um mês juntos.`
+                    : `O ciclo sai de ${formatMonthTitle(summary.ciclo)} e os seguintes andam um mês junto. Ciclos anteriores não mudam.`}
                 </p>
                 <div className="grid gap-2">
                   <Button
@@ -522,11 +518,13 @@ export function BudgetDetailDialog({
                     disabled={isPending || Boolean(motivoAdiar)}
                   >
                     <CalendarClock className="h-3.5 w-3.5" />
-                    Adiar para {formatMonthTitle(addMonths(summary.ciclo, 1))}
+                    {cicloLongo
+                      ? "Adiar um mês"
+                      : `Adiar para ${formatMonthTitle(addMonths(summary.ciclo, 1))}`}
                   </Button>
                   {motivoAdiar && (
                     <p className="text-xs text-muted-foreground">
-                      {mensagemMotivoNaoMover(motivoAdiar, 1)}
+                      {mensagemMotivoNaoMover(motivoAdiar)}
                     </p>
                   )}
                   <Button
@@ -538,12 +536,13 @@ export function BudgetDetailDialog({
                     disabled={isPending || Boolean(motivoAdiantar)}
                   >
                     <CalendarClock className="h-3.5 w-3.5" />
-                    Adiantar para{" "}
-                    {formatMonthTitle(addMonths(summary.ciclo, -1))}
+                    {cicloLongo
+                      ? "Adiantar um mês"
+                      : `Adiantar para ${formatMonthTitle(addMonths(summary.ciclo, -1))}`}
                   </Button>
                   {motivoAdiantar && (
                     <p className="text-xs text-muted-foreground">
-                      {mensagemMotivoNaoMover(motivoAdiantar, -1)}
+                      {mensagemMotivoNaoMover(motivoAdiantar)}
                     </p>
                   )}
                 </div>

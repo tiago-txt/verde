@@ -217,17 +217,47 @@ describe("mover ciclo do orçamento", () => {
     expect(result.ok ? "" : result.error).toContain("passados");
   });
 
-  it("recusa série não mensal", async () => {
+  it("bimestral desloca a série inteira em um mês", async () => {
     const mercado = categoryId("Mercado");
     const id = await createBudget({
       categoriaIds: [mercado],
-      dataInicio: "2026-01",
+      dataInicio: "2027-01",
+      dataFim: "2027-09",
       periodicidadeMeses: 2,
     });
 
+    // Antes: janeiro, março, maio, julho, setembro.
+    expect(resolved(id, "2027-01")).not.toBeNull();
+    expect(resolved(id, "2027-02")).toBeNull();
+    expect(resolved(id, "2027-03")).not.toBeNull();
+
+    const result = await move(id, "2027-01", 1);
+    expect(result.ok).toBe(true);
+
+    // Depois: fevereiro, abril, junho, agosto, outubro.
+    expect(resolved(id, "2027-01")).toBeNull();
+    expect(resolved(id, "2027-02")).not.toBeNull();
+    expect(resolved(id, "2027-03")).toBeNull();
+    expect(resolved(id, "2027-04")).not.toBeNull();
+    expect(resolved(id, "2027-10")).not.toBeNull();
+  });
+
+  it("bimestral recusa mover quando algum ciclo já teve gasto", async () => {
+    const mercado = categoryId("Mercado");
+    const id = await createBudget({
+      categoriaIds: [mercado],
+      dataInicio: "2027-01",
+      dataFim: "2027-09",
+      periodicidadeMeses: 2,
+    });
+    addExpense(mercado, "2027-03-15", 10_000);
+
     const result = await move(id, "2027-01", 1);
     expect(result.ok).toBe(false);
-    expect(result.ok ? "" : result.error).toContain("mensais");
+    expect(result.ok ? "" : result.error).toContain("sem uso");
+    // Nada se moveu.
+    expect(resolved(id, "2027-01")).not.toBeNull();
+    expect(resolved(id, "2027-02")).toBeNull();
   });
 
   it("recusa ciclo com ajuste próprio", async () => {

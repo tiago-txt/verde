@@ -838,6 +838,7 @@ describe("movimentar o ciclo de mês", () => {
     periodicidadeMeses: 1,
     gastoDoCiclo: 0,
     cicloAjustado: false,
+    gastoNaSerie: false,
   } as const;
 
   it("adia um ciclo mensal sem uso", () => {
@@ -875,10 +876,23 @@ describe("movimentar o ciclo de mês", () => {
     ).toBeNull();
   });
 
-  it("recusa séries que não são mensais", () => {
+  it("permite série longa sem uso e recusa quando há gasto na série", () => {
     expect(
-      motivoParaNaoMoverCiclo({ ...base, delta: 1, periodicidadeMeses: 2 }),
-    ).toBe("periodicidade");
+      motivoParaNaoMoverCiclo({
+        ...base,
+        delta: 1,
+        periodicidadeMeses: 2,
+        gastoNaSerie: false,
+      }),
+    ).toBeNull();
+    expect(
+      motivoParaNaoMoverCiclo({
+        ...base,
+        delta: 1,
+        periodicidadeMeses: 2,
+        gastoNaSerie: true,
+      }),
+    ).toBe("gastoNaSerie");
   });
 
   it("recusa ciclo que já tem ajuste próprio", () => {
