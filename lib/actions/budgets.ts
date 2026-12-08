@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/current-user";
@@ -33,6 +33,8 @@ import {
   cicloDaData,
   expandirCategorias,
   intervaloDoCiclo,
+  mensagemMotivoNaoMover,
+  motivoParaNaoMoverCiclo,
   resolverCiclo,
   transacaoConsomeOrcamento,
 } from "@/lib/finance/budgets";
@@ -45,12 +47,14 @@ import {
 import { idSchema, isoDateSchema } from "@/lib/validation/common";
 import {
   budgetCycleClosureSchema,
+  budgetMoveSchema,
   budgetOverrideSchema,
   createBudgetSchema,
   updateBudgetSchema,
   type BudgetCycleClosureInput,
   type BudgetFormInput,
   type BudgetFormValues,
+  type BudgetMoveInput,
   type UpdateBudgetInput,
 } from "@/lib/validation/budgets";
 import type { ActionResult } from "./result";
@@ -831,6 +835,176 @@ export async function deleteBudgetAction(input: {
 
   revalidateBudgets(workspaceId);
   return { ok: true };
+}
+
+/**
+ * Move o ciclo escolhido e os seguintes em ±1 mês.
+ *
+ * Série mensal: o ciclo escolhido sai do mês onde está e tudo o que vem
+ * depois (vigências, exceções, fechamentos e overrides) anda um ciclo junto;
+ * o fim da série é estendido. Assim "janeiro passa a ser fevereiro" e o mês
+ * de origem fica vazio, sem que nenhum ciclo anterior seja reescrito.
+ * Adiantar só é permitido no primeiro ciclo, então desloca a série inteira.
+ */
+export async function moveBudgetCycleAction(
+  input: BudgetMoveInput,
+): Promise<ActionResult> {
+  const user = await requireUser();
+  const { db, ws } = scopedDb(user.workspaceId);
+  const workspaceId = user.workspaceId;
+
+  const parsed = budgetMoveSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message ?? "Dados inválidos.");
+  }
+  const { budgetId, ciclo, delta } = parsed.data;
+
+  const series = loadBudgetSeries(workspaceId, { incluirArquivados: true }).find(
+    (row) => row.id === budgetId,
+  );
+  if (!series) return fail("Orçamento não encontrado.");
+
+  const resolved = resolverCiclo(series, ciclo);
+  if (!resolved) return fail("O ciclo escolhido não existe neste orçamento.");
+
+  const detail = getBudgetCycleDetail(workspaceId, budgetId, ciclo);
+  if (!detail) return fail("Não foi possível consultar o ciclo.");
+
+  const motivo = motivoParaNaoMoverCiclo({
+    ciclo,
+    dataInicio: series.dataInicio,
+    mesAtual: currentMonth(),
+    delta,
+    periodicidadeMeses: resolved.periodicidadeMeses,
+    gastoDoCiclo: detail.resumo.gasto,
+    cicloAjustado: Boolean(resolved.exception) || resolved.fechado,
+  });
+  if (motivo) return fail(mensagemMotivoNaoMover(motivo, delta));
+
+  const destino = addMonths(ciclo, delta);
+  // Série sem fim continua sem fim: o deslocamento nunca inventa um prazo.
+  const novoInicio = delta < 0 ? destino : series.dataInicio;
+  const novoFim = series.dataFim ? addMonths(series.dataFim, delta) : null;
+  if (novoFim && novoFim < destino) {
+    return fail("Não há espaço para mover este ciclo.");
+  }
+
+  const conflict = conflictError(
+    workspaceId,
+    resolved.categoriaIds,
+    delta > 0 ? ciclo : destino,
+    delta > 0 ? (novoFim ?? destino) : (series.dataFim ?? destino),
+    series.id,
+  );
+  if (conflict) return fail(conflict);
+
+  try {
+    db.transaction((tx) => {
+      // Tudo o que está no mês escolhido ou depois anda junto. A ordem de
+      // atualização evita colisão com os índices únicos (budget_id, ciclo).
+      const ordem = delta > 0 ? desc : asc;
+
+      const versions = tx
+        .select()
+        .from(budgetVersions)
+        .where(
+          and(
+            eq(budgetVersions.workspaceId, workspaceId),
+            eq(budgetVersions.budgetId, series.id),
+            gte(budgetVersions.vigenteApartir, ciclo),
+          ),
+        )
+        .orderBy(ordem(budgetVersions.vigenteApartir))
+        .all();
+      for (const row of versions) {
+        tx.update(budgetVersions)
+          .set({ vigenteApartir: addMonths(row.vigenteApartir, delta) })
+          .where(eq(budgetVersions.id, row.id))
+          .run();
+      }
+
+      const exceptions = tx
+        .select()
+        .from(budgetCycleExceptions)
+        .where(
+          and(
+            eq(budgetCycleExceptions.workspaceId, workspaceId),
+            eq(budgetCycleExceptions.budgetId, series.id),
+            gte(budgetCycleExceptions.ciclo, ciclo),
+          ),
+        )
+        .orderBy(ordem(budgetCycleExceptions.ciclo))
+        .all();
+      for (const row of exceptions) {
+        tx.update(budgetCycleExceptions)
+          .set({ ciclo: addMonths(row.ciclo, delta) })
+          .where(eq(budgetCycleExceptions.id, row.id))
+          .run();
+      }
+
+      const closures = tx
+        .select()
+        .from(budgetCycleClosures)
+        .where(
+          and(
+            eq(budgetCycleClosures.workspaceId, workspaceId),
+            eq(budgetCycleClosures.budgetId, series.id),
+            gte(budgetCycleClosures.ciclo, ciclo),
+          ),
+        )
+        .orderBy(ordem(budgetCycleClosures.ciclo))
+        .all();
+      for (const row of closures) {
+        tx.update(budgetCycleClosures)
+          .set({ ciclo: addMonths(row.ciclo, delta) })
+          .where(eq(budgetCycleClosures.id, row.id))
+          .run();
+      }
+
+      const overrides = tx
+        .select()
+        .from(budgetOverrides)
+        .where(
+          and(
+            eq(budgetOverrides.workspaceId, workspaceId),
+            eq(budgetOverrides.budgetId, series.id),
+            gte(budgetOverrides.ciclo, ciclo),
+          ),
+        )
+        .orderBy(ordem(budgetOverrides.ciclo))
+        .all();
+      for (const row of overrides) {
+        tx.update(budgetOverrides)
+          .set({ ciclo: addMonths(row.ciclo, delta) })
+          .where(
+            and(
+              eq(budgetOverrides.budgetId, row.budgetId),
+              eq(budgetOverrides.ciclo, row.ciclo),
+            ),
+          )
+          .run();
+      }
+
+      if (delta > 0) {
+        // O mês de origem fica vazio, mas restorável: excluir não apaga nada.
+        upsertException(tx, workspaceId, series.id, ciclo, "excluido", null);
+      }
+      tx.update(budgets)
+        .set({
+          dataInicio: novoInicio,
+          ...(novoFim ? { dataFim: novoFim } : {}),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(budgets.id, series.id), ws(budgets.workspaceId)))
+        .run();
+    });
+  } catch (error) {
+    console.error("[verde] erro ao mover orçamento:", error);
+    return fail("Não foi possível mover este ciclo.");
+  }
+
+  revalidateBudgets(workspaceId);
+  return { ok: true, id: series.id };
 }
 
 export async function restoreBudgetCycleAction(input: {

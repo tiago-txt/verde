@@ -297,6 +297,66 @@ export function cicloDaData(
   return data >= fechamentoDoMes ? mes : addMonths(mes, -1);
 }
 
+export type MotivoNaoMoverCiclo =
+  | "cicloPassado"
+  | "gasto"
+  | "periodicidade"
+  | "adiantarForaDoInicio"
+  | "ajustes";
+
+/**
+ * Adiar/adiantar um ciclo é uma operação bem situacional sobre um orçamento
+ * mensal ainda sem uso: o ciclo escolhido sai do mês e ele e os seguintes
+ * passam a acontecer um mês depois (adiar) ou antes (adiantar). Ciclos
+ * anteriores nunca são reescritos.
+ *
+ * Adiar só mexe de fato no ciclo escolhido, porque os meses seguintes têm o
+ * mesmo envelope; a exceção restorável no mês de origem é o que o mantém
+ * vazio. Adiantar precisa que o ciclo seja o primeiro da série: o mês de
+ * destino pertence, senão, ao ciclo anterior.
+ */
+export function motivoParaNaoMoverCiclo(fatos: {
+  ciclo: string;
+  dataInicio: string;
+  mesAtual: string;
+  delta: -1 | 1;
+  periodicidadeMeses: number;
+  gastoDoCiclo: number;
+  cicloAjustado: boolean;
+}): MotivoNaoMoverCiclo | null {
+  if (fatos.ciclo < fatos.mesAtual) return "cicloPassado";
+  if (normalizarPeriodicidade(fatos.periodicidadeMeses) !== 1) {
+    return "periodicidade";
+  }
+  if (fatos.delta < 0 && fatos.ciclo !== fatos.dataInicio) {
+    return "adiantarForaDoInicio";
+  }
+  if (fatos.gastoDoCiclo !== 0) return "gasto";
+  if (fatos.cicloAjustado) return "ajustes";
+  return null;
+}
+
+/** Texto único do motivo, usado pela tela e pela action. */
+export function mensagemMotivoNaoMover(
+  motivo: MotivoNaoMoverCiclo,
+  delta: -1 | 1,
+): string {
+  switch (motivo) {
+    case "cicloPassado":
+      return "Ciclos passados não mudam de mês.";
+    case "gasto":
+      return "Este ciclo já tem gastos. Mova apenas um ciclo sem uso.";
+    case "periodicidade":
+      return delta < 0
+        ? "Só orçamentos mensais podem ser adiantados."
+        : "Só orçamentos mensais podem ser adiados.";
+    case "adiantarForaDoInicio":
+      return "O mês anterior já tem o ciclo deste orçamento. Só o primeiro ciclo pode ser adiantado.";
+    case "ajustes":
+      return "Este ciclo tem um ajuste próprio (valor alterado ou fechamento). Desfaça o ajuste antes de mover.";
+  }
+}
+
 /** Intervalo inclusivo [início, fim] do ciclo. */
 export function intervaloDoCiclo(
   ciclo: string,

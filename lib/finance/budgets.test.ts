@@ -21,6 +21,7 @@ import {
   resolverCiclo,
   resumirEventos,
   transacaoConsomeOrcamento,
+  motivoParaNaoMoverCiclo,
   type BudgetCycleConfig,
   type BudgetSeriesInput,
   type BudgetSpendingTransaction,
@@ -826,5 +827,63 @@ describe("origens e invariante do envelope", () => {
     expect(
       calcularGastoDoCiclo(dinheiro, categories, inicio, fim, "contas"),
     ).toBe(15000);
+  });
+});
+
+describe("movimentar o ciclo de mês", () => {
+  const base = {
+    ciclo: "2026-12",
+    dataInicio: "2026-01",
+    mesAtual: "2026-12",
+    periodicidadeMeses: 1,
+    gastoDoCiclo: 0,
+    cicloAjustado: false,
+  } as const;
+
+  it("adia um ciclo mensal sem uso", () => {
+    expect(motivoParaNaoMoverCiclo({ ...base, delta: 1 })).toBeNull();
+  });
+
+  it("recusa quando o ciclo já tem gastos", () => {
+    expect(
+      motivoParaNaoMoverCiclo({ ...base, delta: 1, gastoDoCiclo: 10_000 }),
+    ).toBe("gasto");
+  });
+
+  it("recusa ciclos passados", () => {
+    expect(
+      motivoParaNaoMoverCiclo({
+        ...base,
+        ciclo: "2026-11",
+        delta: 1,
+      }),
+    ).toBe("cicloPassado");
+  });
+
+  it("só adianta o primeiro ciclo da série", () => {
+    expect(motivoParaNaoMoverCiclo({ ...base, delta: -1 })).toBe(
+      "adiantarForaDoInicio",
+    );
+    expect(
+      motivoParaNaoMoverCiclo({
+        ...base,
+        ciclo: "2026-01",
+        dataInicio: "2026-01",
+        mesAtual: "2026-01",
+        delta: -1,
+      }),
+    ).toBeNull();
+  });
+
+  it("recusa séries que não são mensais", () => {
+    expect(
+      motivoParaNaoMoverCiclo({ ...base, delta: 1, periodicidadeMeses: 2 }),
+    ).toBe("periodicidade");
+  });
+
+  it("recusa ciclo que já tem ajuste próprio", () => {
+    expect(
+      motivoParaNaoMoverCiclo({ ...base, delta: 1, cicloAjustado: true }),
+    ).toBe("ajustes");
   });
 });

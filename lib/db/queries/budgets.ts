@@ -1130,6 +1130,15 @@ export function listExcludedBudgetCycles(
 ): { budgetId: string; nome: string }[] {
   const series = loadBudgetSeries(workspaceId, { incluirArquivados: true });
   return series.flatMap((row) => {
+    // Casamento exato: um ciclo mensal excluído não aparece em `cicloDoMes`
+    // porque `resolverCiclo` já o descarta. Sem isto ele ficaria sem o atalho
+    // de restauração na tela.
+    const exact = row.exceptions.some(
+      (exception) =>
+        exception.ciclo === ciclo && exception.tipo === "excluido",
+    );
+    if (exact) return [{ budgetId: row.id, nome: row.nome }];
+
     const cicloDoOrcamento = cicloDoMes(row, ciclo);
     if (!cicloDoOrcamento) return [];
     const excluded = row.exceptions.some(

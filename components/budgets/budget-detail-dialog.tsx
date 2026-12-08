@@ -7,10 +7,10 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  CalendarClock,
   Check,
   Loader2,
   Pencil,
-  Target,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -24,19 +24,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CurrencyInput } from "@/components/currency-input";
 import { FormError } from "@/components/form-feedback";
 import { useToast } from "@/components/ui/toast";
 import {
   closeBudgetCycleAction,
   deleteBudgetAction,
+  moveBudgetCycleAction,
   reopenBudgetCycleAction,
   setBudgetArchivedAction,
-  setBudgetOverrideAction,
 } from "@/lib/actions/budgets";
 import type { BudgetCycleDetail } from "@/lib/db/queries/budgets";
 import { formatCurrency, formatDate, formatMonthTitle } from "@/lib/format";
-import { todayISO } from "@/lib/dates";
+import { addMonths, todayISO } from "@/lib/dates";
+import {
+  mensagemMotivoNaoMover,
+  motivoParaNaoMoverCiclo,
+} from "@/lib/finance/budgets";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import { purchaseEditHref } from "@/lib/navigation/overlays";
@@ -66,22 +69,17 @@ export function BudgetDetailDialog({
   const pathname = usePathname();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [overrideOpen, setOverrideOpen] = useState(false);
-  const [overrideValue, setOverrideValue] = useState(0);
+  const [moveOpen, setMoveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (!open) {
-      setOverrideOpen(false);
+      setMoveOpen(false);
       setConfirmDelete(false);
       setError(null);
     }
   }, [open]);
-
-  useEffect(() => {
-    if (detail) setOverrideValue(detail.resumo.limite);
-  }, [detail?.resumo.id, detail?.resumo.ciclo, detail?.resumo.limite]);
 
   if (!detail) return null;
 
@@ -100,6 +98,43 @@ export function BudgetDetailDialog({
   const cycleEnded = summary.fechamento <= todayISO();
   const automaticReleased =
     !summary.fechado && !summary.sobraApenasAoFechar && cycleEnded;
+
+  const motivoAdiar = motivoParaNaoMoverCiclo({
+    ciclo: summary.ciclo,
+    dataInicio: summary.dataInicio,
+    mesAtual: todayISO().slice(0, 7),
+    delta: 1,
+    periodicidadeMeses: summary.periodicidadeMeses,
+    gastoDoCiclo: summary.gasto,
+    cicloAjustado: Boolean(summary.exception) || summary.fechado,
+  });
+  const motivoAdiantar = motivoParaNaoMoverCiclo({
+    ciclo: summary.ciclo,
+    dataInicio: summary.dataInicio,
+    mesAtual: todayISO().slice(0, 7),
+    delta: -1,
+    periodicidadeMeses: summary.periodicidadeMeses,
+    gastoDoCiclo: summary.gasto,
+    cicloAjustado: Boolean(summary.exception) || summary.fechado,
+  });
+
+  function mover(delta: -1 | 1) {
+    run(
+      () =>
+        moveBudgetCycleAction({
+          budgetId: summary.id,
+          ciclo: summary.ciclo,
+          delta,
+        }),
+      {
+        success:
+          delta > 0
+            ? `Ciclo movido para ${formatMonthTitle(addMonths(summary.ciclo, 1))}.`
+            : `Ciclo movido para ${formatMonthTitle(addMonths(summary.ciclo, -1))}.`,
+        close: true,
+      },
+    );
+  }
 
   function run(
     action: () => Promise<{ ok: boolean; error?: string }>,
@@ -457,49 +492,49 @@ export function BudgetDetailDialog({
               </div>
             )}
 
-            {overrideOpen && (
+            {moveOpen && (
               <div className="space-y-2 rounded-lg border border-border p-3">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Valor só de {formatMonthTitle(summary.ciclo)}
+                <p className="text-xs font-medium">
+                  Mover este ciclo de mês
                 </p>
-                <CurrencyInput
-                  value={overrideValue}
-                  onChange={setOverrideValue}
-                  aria-invalid={false}
-                />
-                <div className="flex justify-end gap-2">
+                <p className="text-xs text-muted-foreground">
+                  O ciclo sai de {formatMonthTitle(summary.ciclo)} e os
+                  seguintes andam um mês junto. Ciclos anteriores não mudam.
+                </p>
+                <div className="grid gap-2">
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="sm" className="h-11 sm:h-9"
-                    onClick={() => setOverrideOpen(false)}
-                    disabled={isPending}
+                    variant="outline"
+                    size="sm"
+                    className="h-11 justify-start"
+                    onClick={() => mover(1)}
+                    disabled={isPending || Boolean(motivoAdiar)}
                   >
-                    Cancelar
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Adiar para {formatMonthTitle(addMonths(summary.ciclo, 1))}
                   </Button>
+                  {motivoAdiar && (
+                    <p className="text-xs text-muted-foreground">
+                      {mensagemMotivoNaoMover(motivoAdiar, 1)}
+                    </p>
+                  )}
                   <Button
                     type="button"
-                    size="sm" className="h-11 sm:h-9"
-                    onClick={() =>
-                      run(
-                        () =>
-                          setBudgetOverrideAction({
-                            budgetId: summary.id,
-                            ciclo: summary.ciclo,
-                            valorCentavos: overrideValue,
-                          }),
-                        { success: "Valor deste ciclo ajustado." },
-                      )
-                    }
-                    disabled={isPending || overrideValue <= 0}
+                    variant="outline"
+                    size="sm"
+                    className="h-11 justify-start"
+                    onClick={() => mover(-1)}
+                    disabled={isPending || Boolean(motivoAdiantar)}
                   >
-                    {isPending ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Check className="h-3.5 w-3.5" />
-                    )}
-                    Salvar valor
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Adiantar para{" "}
+                    {formatMonthTitle(addMonths(summary.ciclo, -1))}
                   </Button>
+                  {motivoAdiantar && (
+                    <p className="text-xs text-muted-foreground">
+                      {mensagemMotivoNaoMover(motivoAdiantar, -1)}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -523,11 +558,11 @@ export function BudgetDetailDialog({
                 type="button"
                 variant="ghost"
                 size="sm" className="h-11 sm:h-9"
-                onClick={() => setOverrideOpen((current) => !current)}
+                onClick={() => setMoveOpen((current) => !current)}
                 disabled={isPending}
               >
-                <Target className="h-3.5 w-3.5" />
-                Ajustar ciclo
+                <CalendarClock className="h-3.5 w-3.5" />
+                Mover ciclo
               </Button>
               <Button
                 type="button"

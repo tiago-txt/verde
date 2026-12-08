@@ -126,9 +126,19 @@ export const budgetCycleClosureSchema = z.object({
   ciclo: monthKeySchema,
 });
 
+/** Move o início da série em ±1 ciclo (adiar/adiantar). */
+export const budgetMoveSchema = z.object({
+  budgetId: idSchema,
+  ciclo: monthKeySchema,
+  delta: z.union([z.literal(-1), z.literal(1)], {
+    error: "O movimento deve ser de um ciclo",
+  }),
+});
+
 export type BudgetFormValues = z.infer<typeof budgetFields>;
 /** Entrada aceita pela action: campos com default podem ser omitidos. */
 export type BudgetFormInput = z.input<typeof budgetFields>;
 export type UpdateBudgetInput = z.input<typeof updateBudgetSchema>;
 export type BudgetOverrideInput = z.infer<typeof budgetOverrideSchema>;
 export type BudgetCycleClosureInput = z.infer<typeof budgetCycleClosureSchema>;
+export type BudgetMoveInput = z.infer<typeof budgetMoveSchema>;
