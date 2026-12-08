@@ -14,6 +14,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { EntityTile } from "@/components/entity-tile";
+import { CONTROLE } from "@/components/ui/form-layout";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import type { BudgetAccountOption } from "@/lib/db/queries/budgets";
 import { cn } from "@/lib/utils";
@@ -103,7 +104,10 @@ export function BudgetAccountSelect({
       onClick={() => setOpen(true)}
       aria-haspopup="dialog"
       aria-describedby={ariaDescribedBy}
-      className="flex h-11 w-full items-center gap-2 rounded-lg border border-input bg-surface-lowest px-2.5 text-left text-sm shadow-sm transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-12"
+      className={cn(
+        "flex w-full items-center gap-2 rounded-lg border border-input bg-surface-lowest px-2.5 text-left text-sm shadow-sm transition-colors hover:bg-accent/40 focus-visible:border-primary-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        CONTROLE,
+      )}
     >
       <EntityTile
         kind="conta"

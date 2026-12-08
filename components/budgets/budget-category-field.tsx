@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { CategoryIcon } from "@/components/category-icon";
 import { ParentCategoryBadge } from "@/components/categories/parent-category-badge";
 import { SubcategoriaOutline } from "@/components/subcategoria-outline";
 import { FieldError } from "@/components/form-feedback";
+import { CONTROLE, FieldLabel } from "@/components/ui/form-layout";
 import { listarCategoriasComPai } from "@/lib/finance/categories";
 import { ordenarComSelecionadasPrimeiro } from "@/lib/finance/budget-form-display";
 import type { BudgetCategoryOption } from "@/lib/db/queries/budgets";
@@ -23,13 +23,16 @@ type BudgetCategoryFieldProps = {
   error?: string;
 };
 
+/** Altura de uma célula da grade (escala do projeto: 5rem). */
+export const CATEGORIA_CELULA = "h-20";
+
 /**
- * Grade de categorias sempre visível, com multisseleção direta.
+ * Cabeçalho [rótulo + contador] [busca e ordenação] e grade de células iguais.
  *
  * A própria grade mostra o que está marcado; por isso não há uma lista de
  * "selecionadas" acima dela. A busca fica atrás de um botão: o caso comum é
- * escolher entre as categorias visíveis, não filtrar. O filtro "Selecionadas
- * antes" sobe as marcadas sem mudar a lista — o pai continua antes dos filhos.
+ * escolher entre as categorias visíveis, não filtrar. A ordem das selecionadas
+ * é um chip alternável de verdade (aria-pressed).
  */
 export function BudgetCategoryField({
   id,
@@ -42,15 +45,10 @@ export function BudgetCategoryField({
   const [search, setSearch] = useState("");
   const [buscando, setBuscando] = useState(false);
   /**
-   * Ordem da grade. `null` = automático: com algo escolhido, as selecionadas
-   * vão para a frente (é o que interessa ao editar); sem nada escolhido, a
-   * ordem original. O usuário pode inverter a qualquer momento.
+   * `auto`: com algo escolhido, as selecionadas vão para a frente (é o que
+   * interessa ao editar). O chip inverte entre automático e ordem original.
    */
-  const [ordem, setOrdem] = useState<"auto" | "selecionadas" | "original">(
-    "auto",
-  );
-  const soSelecionadas =
-    ordem === "auto" ? value.length > 0 : ordem === "selecionadas";
+  const [soSelecionadas, setSoSelecionadas] = useState(true);
 
   const itens = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -60,7 +58,7 @@ export function BudgetCategoryField({
         )
       : options;
     const comPai = listarCategoriasComPai(options, visiveis);
-    if (!soSelecionadas) return comPai;
+    if (!soSelecionadas || value.length === 0) return comPai;
     return ordenarComSelecionadasPrimeiro(comPai, value);
   }, [options, search, soSelecionadas, value]);
 
@@ -78,30 +76,44 @@ export function BudgetCategoryField({
   }
 
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <Label
+        <FieldLabel
           htmlFor={buscando ? id : undefined}
-          className="text-xs text-muted-foreground"
+          className="min-w-0 truncate"
         >
           Categorias
-          {value.length > 0 && (
-            <span className="ml-1.5 font-normal">
-              · {value.length} selecionada{value.length === 1 ? "" : "s"}
-            </span>
-          )}
-        </Label>
+          <span className="ml-1.5 font-normal">
+            · {value.length} selecionada{value.length === 1 ? "" : "s"}
+          </span>
+        </FieldLabel>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setSoSelecionadas((atual) => !atual)}
+            aria-pressed={soSelecionadas}
+            aria-label="Mostrar as selecionadas primeiro"
+            className={cn(
+              "inline-flex items-center rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              CONTROLE,
+              soSelecionadas
+                ? "border-primary/50 bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            Selecionadas primeiro
+          </button>
           <button
             type="button"
             onClick={() => (buscando ? fecharBusca() : setBuscando(true))}
             aria-label={buscando ? "Fechar busca" : "Buscar categoria"}
             aria-expanded={buscando}
             className={cn(
-              "grid h-11 w-11 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-12 max-sm:w-12",
+              "grid w-10 shrink-0 place-items-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:w-12",
+              CONTROLE,
               buscando
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                ? "border-primary/50 bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             {buscando ? (
@@ -109,22 +121,6 @@ export function BudgetCategoryField({
             ) : (
               <Search className="h-4 w-4" />
             )}
-          </button>
-          {/* Controle real de ordenação: diz o que está ativo e o que o clique faz. */}
-          <button
-            type="button"
-            onClick={() =>
-              setOrdem(soSelecionadas ? "original" : "selecionadas")
-            }
-            aria-pressed={soSelecionadas}
-            className={cn(
-              "min-h-11 rounded-md px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-12",
-              soSelecionadas
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {soSelecionadas ? "Ordem original" : "Selecionadas antes"}
           </button>
         </div>
       </div>
@@ -141,20 +137,24 @@ export function BudgetCategoryField({
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Buscar categoria"
             aria-label="Buscar categoria"
-            className="pl-9 max-sm:h-12"
             autoComplete="off"
+            className={cn(CONTROLE, "pl-9")}
           />
         </div>
       )}
 
       {/*
-       * Mobile: 3 colunas com 4 linhas visíveis (12 cartões) e rolagem dentro
-       * da caixa — sem isso, as 40 categorias viram um bloco alto demais e
-       * empurram conta e sobra para longe. Desktop: duas linhas inteiras. Em
-       * ambos a altura fecha no vão entre linhas, então nenhum cartão aparece
-       * pela metade.
+       * Altura = 4 linhas (mobile) ou 2 (desktop) inteiras + os vãos + o
+       * padding superior + as bordas. Sem padding inferior: o corte cai no
+       * vão, então nenhuma linha seguinte aparece raspando a borda.
        */}
-      <div className="grid max-h-[calc(4*4.25rem+3*0.375rem+0.5rem+2px)] auto-rows-[4.25rem] grid-cols-3 gap-1.5 overflow-y-auto rounded-xl border border-border p-2 pb-0 sm:max-h-[calc(2*4.25rem+0.375rem+0.5rem+2px)] sm:grid-cols-5 sm:pb-1.5 lg:grid-cols-6">
+      <div
+        data-grade-categorias=""
+        className={cn(
+          "grid grid-cols-3 gap-1.5 overflow-y-auto rounded-xl border border-border p-2 pb-0 sm:grid-cols-4 lg:grid-cols-6",
+          "max-h-[calc(4*5rem+3*0.375rem+0.5rem+3px)] md:max-h-[calc(2*5rem+0.375rem+0.5rem+3px)]",
+        )}
+      >
         {itens.length === 0 ? (
           <p className="col-span-full px-2 py-3 text-xs text-muted-foreground">
             Nenhuma categoria de despesa encontrada.
@@ -162,36 +162,39 @@ export function BudgetCategoryField({
         ) : (
           itens.map(({ categoria: category, pai }) => {
             const checked = value.includes(category.id);
-            const blocked =
-              Boolean(category.blockedBy) &&
+            const bloqueadaPor =
+              category.blockedBy &&
               category.blockedByBudgetId !== budgetId &&
-              !checked;
+              !checked
+                ? category.blockedBy
+                : null;
             return (
               <button
                 key={category.id}
                 type="button"
                 role="checkbox"
                 aria-checked={checked}
-                disabled={blocked}
+                disabled={Boolean(bloqueadaPor)}
                 title={
-                  blocked
-                    ? `Em ${category.blockedBy}`
+                  bloqueadaPor
+                    ? `${category.nome} · em ${bloqueadaPor}`
                     : pai
                       ? `${pai.nome} · ${category.nome}`
                       : category.nome
                 }
                 onClick={() => toggle(category.id)}
                 className={cn(
-                  "relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border px-1 py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative flex w-full flex-col items-center justify-between gap-1 overflow-hidden rounded-xl border px-1 py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  CATEGORIA_CELULA,
                   checked
                     ? "border-primary/50 bg-primary/10 text-primary"
                     : "border-border hover:border-primary/40 hover:bg-accent",
                   pai && !checked && "border-transparent",
-                  blocked && "cursor-not-allowed opacity-60",
+                  bloqueadaPor && "cursor-not-allowed opacity-60",
                 )}
               >
                 {pai && !checked && <SubcategoriaOutline />}
-                <span className="relative">
+                <span className="relative mt-0.5">
                   <CategoryIcon
                     id={category.id}
                     icon={category.icone}
@@ -207,14 +210,15 @@ export function BudgetCategoryField({
                     />
                   )}
                 </span>
-                <span className="w-full break-words text-center text-xs leading-tight [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
-                  {category.nome}
-                </span>
-                {blocked && (
-                  <span className="w-full truncate text-center text-xs leading-tight text-muted-foreground">
-                    Em {category.blockedBy}
+                <span className="flex w-full min-w-0 flex-col items-center">
+                  <span className="line-clamp-2 w-full text-xs leading-tight">
+                    {category.nome}
                   </span>
-                )}
+                  {/* Cabe dentro da altura da célula; o texto completo está no title. */}
+                  <span className="w-full truncate text-xs leading-tight text-muted-foreground">
+                    {bloqueadaPor ? `Em ${bloqueadaPor}` : "\u00a0"}
+                  </span>
+                </span>
               </button>
             );
           })
