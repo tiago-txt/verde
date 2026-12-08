@@ -50,6 +50,8 @@ import type {
 import { CARD_BASIS_LABELS, type CardBasis } from "@/lib/finance/result";
 import { formatCurrency, formatDate, formatMonthTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { amountClassFor } from "@/lib/design/amount-tone";
+import { temMovimentoNoPeriodo } from "@/lib/design/reports-display";
 
 type ReportAccountOption = {
   id: string;
@@ -196,8 +198,7 @@ export function ReportsView({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Resultado do mês: base {CARD_BASIS_LABELS[cardBasis].toLowerCase()} ·
-        Gastos por categoria e por conta/cartão: por competência.
+        Resultado do mês: base {CARD_BASIS_LABELS[cardBasis].toLowerCase()}.
       </p>
 
       {filters.aba === "categoria" && (
@@ -215,7 +216,6 @@ export function ReportsView({
           series={monthlySeries}
           categorySeries={monthlyCategorySeries}
           totals={totals}
-          cardBasis={cardBasis}
         />
       )}
 
@@ -223,6 +223,19 @@ export function ReportsView({
         <OriginTab filters={filters} report={originReport} />
       )}
     </div>
+  );
+}
+
+function EmptyReport() {
+  return (
+    <Card>
+      <CardContent className="py-10 text-center text-sm text-muted-foreground">
+        Nenhum lançamento no período.{" "}
+        <Link href="/lancamentos?novo=1" className="text-primary hover:underline">
+          Lançar agora
+        </Link>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -238,16 +251,7 @@ function CategoryTab({
   onToggle: (id: string) => void;
 }) {
   if (report.items.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Nenhum lançamento no período.{" "}
-          <Link href="/lancamentos?novo=1" className="text-primary hover:underline">
-            Lançar agora
-          </Link>
-        </CardContent>
-      </Card>
-    );
+    return <EmptyReport />;
   }
 
   return (
@@ -260,9 +264,6 @@ function CategoryTab({
               por competência
             </span>
           </CardTitle>
-          <span className="tabular text-sm font-semibold">
-            {formatCurrency(report.total)}
-          </span>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm max-sm:table-fixed">
@@ -320,7 +321,9 @@ function CategoryTab({
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-4">
+      {/* No mobile a tabela ao lado já mostra nome, valor e %: a distribuição
+          só repete. Fica só no desktop, como barras comparativas. */}
+      <Card className="hidden lg:col-span-4 lg:block">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Distribuição</CardTitle>
         </CardHeader>
@@ -442,21 +445,22 @@ function MonthTab({
   series,
   categorySeries,
   totals,
-  cardBasis,
 }: {
   filters: ReportFilters;
   series: MonthlyPoint[];
   categorySeries: MonthlyCategorySeries;
   totals: { receitas: number; despesas: number; saldo: number };
-  cardBasis: CardBasis;
 }) {
+  if (!temMovimentoNoPeriodo(totals)) {
+    return <EmptyReport />;
+  }
+
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">
-            {filters.tipo === "despesa" ? "Despesas" : "Receitas"} por mês e
-            categoria
+            {filters.tipo === "despesa" ? "Despesas" : "Receitas"} por mês
             <span className="ml-2 rounded border border-grout bg-forest-high px-1.5 py-0.5 label-caps text-primary">
               por competência
             </span>
@@ -482,16 +486,20 @@ function MonthTab({
               {series.map((point) => (
                 <tr key={point.mes} className="border-b border-border/60">
                   <td className="max-sm:pl-2 max-sm:pr-1 px-4 py-2">{formatMonthTitle(point.mes)}</td>
-                  <td className="tabular px-2 py-2 text-right text-success">
+                  <td className={cn("tabular px-2 py-2 text-right", amountClassFor(point.receitas))}>
                     {formatCurrency(point.receitas)}
                   </td>
-                  <td className="tabular px-2 py-2 text-right text-destructive">
+                  <td className={cn("tabular px-2 py-2 text-right", amountClassFor(point.despesas, "negative"))}>
                     {formatCurrency(point.despesas)}
                   </td>
                   <td
                     className={cn(
                       "tabular px-4 py-2 text-right font-medium",
-                      point.saldo >= 0 ? "text-success" : "text-destructive",
+                      point.saldo === 0
+                        ? undefined
+                        : point.saldo > 0
+                          ? "text-success"
+                          : "text-destructive",
                     )}
                   >
                     {formatCurrency(point.saldo)}
@@ -528,13 +536,7 @@ function OriginTab({
   report: OriginReport;
 }) {
   if (report.items.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Nenhum lançamento no período.
-        </CardContent>
-      </Card>
-    );
+    return <EmptyReport />;
   }
 
   return (

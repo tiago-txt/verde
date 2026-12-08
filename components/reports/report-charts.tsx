@@ -35,13 +35,13 @@ export function CategoryBars({ items }: { items: ReportCategory[] }) {
     <div className="space-y-2">
       {items.slice(0, 10).map((item, index) => (
         <div key={item.id} className="space-y-1">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="truncate">{item.nome}</span>
-            <span className="tabular shrink-0 text-muted-foreground">
-              {formatCurrency(item.total)}
-            </span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
+          {/* A tabela ao lado já mostra valor e %: aqui fica só a barra e o
+              nome, para identificar a categoria sem repetir os números. */}
+          <span className="block truncate text-xs">{item.nome}</span>
+          <div
+            className="h-2 overflow-hidden rounded-full bg-muted"
+            aria-hidden="true"
+          >
             <div
               className="h-full rounded-full"
               style={{
