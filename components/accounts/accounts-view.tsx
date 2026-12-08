@@ -46,6 +46,7 @@ import type { AccountType } from "@/lib/db/schema";
 import { formatCurrency } from "@/lib/format";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
+import { resumoContas } from "@/lib/design/accounts-display";
 
 const TYPE_LABELS: Record<AccountType, string> = {
   corrente: "Conta corrente",
@@ -76,6 +77,7 @@ export function AccountsView({ accounts }: { accounts: AccountWithBalance[] }) {
   );
 
   const activeCount = accounts.filter((account) => !account.arquivada).length;
+  const archivedCount = accounts.length - activeCount;
 
   function openNew() {
     setEditing(null);
@@ -125,38 +127,43 @@ export function AccountsView({ accounts }: { accounts: AccountWithBalance[] }) {
         title="Contas"
         description="Onde o seu dinheiro está agora e quanto deve entrar ou sair."
         action={
-          <Button onClick={openNew}>
-            <Plus className="h-4 w-4" />
-            Nova conta
-          </Button>
+          // Com dados, a ação fica só no cabeçalho (o estado vazio tem a sua).
+          accounts.length > 0 ? (
+            <Button onClick={openNew}>
+              <Plus className="h-4 w-4" />
+              Nova conta
+            </Button>
+          ) : undefined
         }
       />
 
       <FormError message={flash} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          title="Saldo atual total"
-          value={formatCurrency(totals.atual)}
-          hint="Somente lançamentos pagos"
-          icon={Wallet}
-          tone="info"
-        />
-        <StatCard
-          title="Saldo previsto total"
-          value={formatCurrency(totals.previsto)}
-          hint="Inclui lançamentos não pagos"
-          icon={TrendingUp}
-          tone="neutral"
-        />
-        <StatCard
-          title="Contas ativas"
-          value={String(activeCount)}
-          hint={`${accounts.length} conta(s) no total`}
-          icon={Landmark}
-          tone="neutral"
-        />
-      </div>
+      {accounts.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <StatCard
+            title="Saldo atual total"
+            value={formatCurrency(totals.atual)}
+            hint="Somente lançamentos pagos"
+            icon={Wallet}
+            tone="info"
+          />
+          <StatCard
+            title="Saldo previsto total"
+            value={formatCurrency(totals.previsto)}
+            hint="Inclui lançamentos não pagos"
+            icon={TrendingUp}
+            tone="neutral"
+          />
+          <StatCard
+            title="Contas ativas"
+            value={String(activeCount)}
+            hint={resumoContas(activeCount, archivedCount)}
+            icon={Landmark}
+            tone="neutral"
+          />
+        </div>
+      )}
 
       {accounts.length === 0 ? (
         <Card>

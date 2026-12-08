@@ -223,42 +223,48 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => {
-              setHistoryUntil(todayISO());
-              setHistoryOpen(true);
-            }}
-          >
-            <CheckCheck className="h-4 w-4" />
-            <span className="hidden sm:inline">Faturas antigas como pagas</span>
-            <span className="sm:hidden">Histórico pago</span>
-          </Button>
+          {/* Sem cartões não há histórico nem arquivados para alternar; a ação
+              fica só no estado vazio. */}
+          {cards.length > 0 && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => {
+                  setHistoryUntil(todayISO());
+                  setHistoryOpen(true);
+                }}
+              >
+                <CheckCheck className="h-4 w-4" />
+                <span className="hidden sm:inline">Faturas antigas como pagas</span>
+                <span className="sm:hidden">Histórico pago</span>
+              </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => setShowArchived((current) => !current)}
-            aria-pressed={showArchived}
-          >
-            <Archive className="h-4 w-4" />
-            {showArchived ? "Ocultar arquivados" : "Mostrar arquivados"}
-          </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => setShowArchived((current) => !current)}
+                aria-pressed={showArchived}
+              >
+                <Archive className="h-4 w-4" />
+                {showArchived ? "Ocultar arquivados" : "Mostrar arquivados"}
+              </Button>
 
-          <Button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Novo cartão</span>
-            <span className="sm:hidden">Novo</span>
-          </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Novo cartão</span>
+                <span className="sm:hidden">Novo</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -329,12 +335,6 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
                       Fecha dia {card.diaFechamento} · vence dia{" "}
                       {card.diaVencimento}
                     </p>
-                    {card.faturasPagasAte && (
-                      <p className="text-xs text-muted-foreground">
-                        Faturas até {formatDate(card.faturasPagasAte)}{" "}
-                        consideradas pagas
-                      </p>
-                    )}
                   </div>
 
                   <DropdownMenu>
@@ -459,7 +459,7 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
                   <BudgetProgress
                     gasto={card.limiteUsado}
                     limite={card.limite}
-                    label={`Limite usado do cartão ${card.nome} (inclui parcelas futuras)`}
+                    label={`Limite usado do cartão ${card.nome}`}
                   />
                   {ratio >= 0.8 && (
                     <p className={cn("text-xs font-medium", tone.text)}>
@@ -470,19 +470,11 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>
-                    {card.contaPagamentoNome
-                      ? `Paga pela ${card.contaPagamentoNome}`
-                      : "Sem conta de pagamento"}
-                  </span>
-                  <Link
-                    href={`/cartoes/${card.id}?fatura=${invoice.chave}`}
-                    className="font-medium text-primary hover:underline max-sm:inline-flex max-sm:min-h-12 max-sm:items-center"
-                  >
-                    Ver fatura
-                  </Link>
-                </div>
+                <p className="text-xs text-muted-foreground">
+                  {card.contaPagamentoNome
+                    ? `Paga pela ${card.contaPagamentoNome}`
+                    : "Sem conta de pagamento"}
+                </p>
               </div>
             );
           })}

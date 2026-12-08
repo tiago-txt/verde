@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -424,31 +423,11 @@ export function CardDetailView({
             />
           </div>
 
-          {fatura.consideradaPaga && (
-            <p className="rounded-md border border-border bg-surface-low px-3 py-2 text-xs text-muted-foreground">
-              Fatura histórica considerada paga pela configuração do cartão.
-              Nenhum pagamento real foi criado.
-            </p>
-          )}
-
           <PaymentProgress
             pago={fatura.pago}
             total={fatura.total}
             className="mt-1"
           />
-
-          {canPay ? (
-            <p className="flex items-center gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-xs text-warning">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-              Fatura {fatura.vencida ? "vencida" : "em aberto"} com{" "}
-              {formatCurrency(fatura.restante)} a pagar.
-            </p>
-          ) : (
-            <p className="flex items-center gap-1.5 rounded-md bg-success/10 px-2 py-1.5 text-xs text-success">
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              Fatura quitada.
-            </p>
-          )}
         </div>
 
         {!embedded && (
@@ -465,7 +444,7 @@ export function CardDetailView({
           <BudgetProgress
             gasto={detail.limiteUsado}
             limite={detail.card.limite}
-            label={`Limite usado do cartão ${detail.card.nome} (inclui parcelas futuras)`}
+            label={`Limite usado do cartão ${detail.card.nome}`}
           />
           <p className="text-xs text-muted-foreground">
             Disponível:{" "}
