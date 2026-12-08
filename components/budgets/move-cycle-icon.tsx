@@ -5,10 +5,12 @@ type MoveCycleIconProps = SVGProps<SVGSVGElement> & {
 };
 
 /**
- * Calendário com seta e três risquinhos de movimento. Parte da geometria do
- * `CalendarArrowRight` do lucide, mas abre o canto inferior direito para a
- * seta e o rastro. `direction: "back"` espelha o ícone inteiro, então as duas
- * setas são simétricas por construção.
+ * Calendário com seta e três risquinhos de movimento. Os risquinhos ficam à
+ * esquerda, como rastro atrás do calendário. Só a seta é espelhada em
+ * `direction: "back"`, então calendário e rastro mantêm o mesmo lugar.
+ *
+ * Colunas sem sobreposição: rastro em x 1–6, calendário em x 9,5–20,5 e a
+ * seta na faixa de baixo (y 19,5).
  */
 export function MoveCycleIcon({
   direction,
@@ -25,23 +27,25 @@ export function MoveCycleIcon({
       aria-hidden="true"
       {...props}
     >
+      {/* Rastro de movimento */}
+      <path d="M1 8.5h4.5" />
+      <path d="M1 11h5" />
+      <path d="M1 13.5h4" />
+
+      {/* Calendário */}
+      <path d="M12 2.5v2" />
+      <path d="M17 2.5v2" />
+      <path d="M11.5 4.5h6a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z" />
+      <path d="M11.5 8.5h8" />
+
+      {/* Seta */}
       <g
         transform={
           direction === "back" ? "translate(24 0) scale(-1 1)" : undefined
         }
       >
-        {/* Calendário */}
-        <path d="M4.5 2.5v2.5" />
-        <path d="M10 2.5v2.5" />
-        <path d="M2 7.5h11" />
-        <path d="M13 9.5V5a1.5 1.5 0 0 0-1.5-1.5h-8A1.5 1.5 0 0 0 2 5v8a1.5 1.5 0 0 0 1.5 1.5H8" />
-        {/* Rastro de movimento */}
-        <path d="M15.5 6.5h5" />
-        <path d="M15.5 9.5h6" />
-        <path d="M15.5 12.5h4.5" />
-        {/* Seta */}
-        <path d="M9 19h11" />
-        <path d="m16.5 16 3 3-3 3" />
+        <path d="M5 19.5h16" />
+        <path d="m18 16.5 3 3-3 3" />
       </g>
     </svg>
   );
