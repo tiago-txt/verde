@@ -1,5 +1,6 @@
 import type { BudgetOrigin, BudgetSobraPolicy } from "@/lib/db/schema";
-import { cicloDaData, intervaloDoCiclo } from "./budgets";
+import { formatDate } from "@/lib/format";
+import { intervaloDoCiclo } from "./budgets";
 
 /**
  * Apresentação do formulário de orçamento. Nada aqui calcula limite, reserva ou
@@ -18,10 +19,79 @@ export function previaDoCiclo(
   diaInicio: number,
   hoje: string,
 ): PreviaDoCiclo {
-  const dia = Number.isFinite(diaInicio)
-    ? Math.min(31, Math.max(1, Math.trunc(diaInicio)))
+  return intervaloDoCiclo(hoje.slice(0, 7), diaInicio);
+}
+
+/**
+ * Primeiro dia do ciclo de um mês (`YYYY-MM`). É o valor padrão do campo de
+ * data ao criar e a data exibida ao editar: um dia de fechamento + um mês já
+ * descrevem o ciclo inteiro.
+ *
+ * Reaproveita `intervaloDoCiclo`, então dia 31 em mês curto cai no último dia
+ * (fevereiro → 28/29) exatamente como o motor faz.
+ */
+export function dataDoPrimeiroCiclo(
+  diaFechamento: number,
+  dataInicio: string,
+): string {
+  return intervaloDoCiclo(dataInicio, diaFechamento).inicio;
+}
+
+/**
+ * Separa uma data (`YYYY-MM-DD`) no par que o banco guarda: o dia vira
+ * `diaFechamento` e o mês vira `dataInicio`. Nenhum formato novo é criado.
+ */
+export function dividirDataEmCiclo(dataISO: string): {
+  diaFechamento: number;
+  dataInicio: string;
+} {
+  return {
+    diaFechamento: Number(dataISO.slice(8, 10)) || 1,
+    dataInicio: dataISO.slice(0, 7),
+  };
+}
+
+/** Data de hoje no ciclo padrão de quem fecha no dia 1 (1º dia do mês). */
+export function primeiroCicloDeHoje(hoje: string): {
+  diaFechamento: number;
+  dataInicio: string;
+} {
+  return { diaFechamento: 1, dataInicio: hoje.slice(0, 7) };
+}
+
+/**
+ * Frase do período do orçamento, com o primeiro ciclo, o último dia coberto e
+ * a repetição. Reaproveita `intervaloDoCiclo`/`dataDeFechamento` — a regra de
+ * ciclo não é reimplementada aqui.
+ *
+ * `dataFim` é o mês do ÚLTIMO ciclo (inclusive): a frase mostra o fim do ciclo
+ * que começa nesse mês.
+ */
+export function fraseDoPeriodo(input: {
+  diaFechamento: number;
+  dataInicio: string;
+  periodicidadeMeses: number;
+  dataFim: string | null;
+}): string {
+  const dia = Number.isFinite(input.diaFechamento)
+    ? Math.min(31, Math.max(1, Math.trunc(input.diaFechamento)))
     : 1;
-  return intervaloDoCiclo(cicloDaData(hoje, dia), dia);
+  const ultimoCiclo = input.dataFim ?? input.dataInicio;
+  const primeiro = intervaloDoCiclo(input.dataInicio, dia);
+  // O fim exibido é o último dia coberto pelo último ciclo.
+  const ultimo = intervaloDoCiclo(ultimoCiclo, dia);
+
+  const periodo = `${dataCurta(primeiro.inicio)} a ${dataCurta(ultimo.fim)}`;
+  const repeticao =
+    input.periodicidadeMeses > 1
+      ? `a cada ${input.periodicidadeMeses} meses, todo dia ${dia}`
+      : `repete todo dia ${dia}`;
+  return `${periodo} · ${repeticao}`;
+}
+
+/** "2026-12-10" -> "10/12/2026". */
+function dataCurta(iso: string): string {
+  return formatDate(iso);
 }
 
 const GASTOS_LABEL: Record<BudgetOrigin, string> = {

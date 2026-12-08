@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { MonthPicker } from "@/components/calendar/month-picker";
+import { DatePicker } from "@/components/calendar/date-picker";
 import { ColorPicker } from "@/components/color-picker";
 import { IconPicker } from "@/components/icon-picker";
 import { CurrencyInput } from "@/components/currency-input";
@@ -34,12 +35,12 @@ import {
   type BudgetFormValues,
 } from "@/lib/validation/budgets";
 import {
+  dataDoPrimeiroCiclo,
+  dividirDataEmCiclo,
+  fraseDoPeriodo,
   opcaoDeSobraVisivel,
   podeRealocar,
-  previaDoCiclo,
 } from "@/lib/finance/budget-form-display";
-import { formatDate } from "@/lib/format";
-import { todayISO } from "@/lib/dates";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import { BudgetCategoryField } from "./budget-category-field";
@@ -221,6 +222,15 @@ export function BudgetFormDialog({
   const [error, setError] = useState<string | null>(null);
   const [aparenciaOpen, setAparenciaOpen] = useState(false);
 
+  /**
+   * O campo de data só escreve `diaFechamento`/`dataInicio` quando o usuário
+   * mexe nele. Sem mexer, o payload mantém o que estava salvo — é o que
+   * garante round-trip exato para dia 31 e 29/02.
+   */
+  const [dataAlterada, setDataAlterada] = useState(false);
+  /** Dia que veio do cartão vinculado; some se o usuário editar a data. */
+  const [diaDoCartao, setDiaDoCartao] = useState<string | null>(null);
+
   const form = useForm<BudgetFormValues>({
     resolver: zodResolver(createBudgetSchema) as Resolver<BudgetFormValues>,
     defaultValues: defaultValues(budget, formData, ciclo),
@@ -245,14 +255,29 @@ export function BudgetFormDialog({
     if (!open) return;
     setError(null);
     setAparenciaOpen(false);
+    setDataAlterada(false);
+    setDiaDoCartao(null);
     reset(defaultValues(budget, formData, ciclo));
   }, [open, budget, formData, ciclo, reset]);
 
   async function submit(values: BudgetFormValues) {
     setError(null);
+    /**
+     * Em edição, sem o usuário mexer na data, o payload volta exatamente como
+     * estava salvo — inclusive dia 31 e 29/02, que o campo de data mostra
+     * "achatados" (28/02) e não devem ser regravados.
+     */
+    const payload =
+      budget && !dataAlterada
+        ? {
+            ...values,
+            diaFechamento: budget.diaFechamento,
+            dataInicio: budget.dataInicio,
+          }
+        : values;
     const result = await onSubmit(
-      values,
-      budget ? relevantChange(budget, values) : true,
+      payload,
+      budget ? relevantChange(budget, payload) : true,
     );
     if (!result.ok) {
       setError(result.error ?? "Não foi possível salvar o orçamento.");
@@ -261,9 +286,49 @@ export function BudgetFormDialog({
     onOpenChange(false);
   }
 
-  const previa = previaDoCiclo(diaFechamento, todayISO());
+  // Data do primeiro ciclo: ao editar sem tocar no campo, os valores salvos
+  // mandam (dia 31 e 29/02 voltam exatamente como estavam).
+  const dataDoCampo = dataDoPrimeiroCiclo(diaFechamento, dataInicio);
+  const frase = fraseDoPeriodo({
+    diaFechamento,
+    dataInicio,
+    periodicidadeMeses,
+    dataFim,
+  });
   const visivel = opcaoDeSobraVisivel(sobraPolicy);
   const podePassarAdiante = podeRealocar(destinations.length);
+
+  /** Escolher uma data define o dia e o mês do ciclo, nada além. */
+  function escolherData(iso: string) {
+    if (!iso) return;
+    const { diaFechamento: dia, dataInicio: mes } = dividirDataEmCiclo(iso);
+    setDataAlterada(true);
+    setDiaDoCartao(null);
+    form.setValue("diaFechamento", dia, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+    form.setValue("dataInicio", mes, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+  }
+
+  /** Vincular cartão copia o dia de fechamento, mantendo o mês. */
+  function vincularCartao(id: string | null) {
+    form.setValue("cartaoId", id, { shouldDirty: true });
+    const card = formData.cards.find((item) => item.id === id);
+    if (!card) {
+      setDiaDoCartao(null);
+      return;
+    }
+    setDataAlterada(true);
+    form.setValue("diaFechamento", card.diaFechamento, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+    setDiaDoCartao(card.nome);
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -290,11 +355,11 @@ export function BudgetFormDialog({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:space-y-4 sm:p-5">
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-4 sm:space-y-1.5 sm:p-3.5">
             <FormError message={error} />
 
-            {/* Identidade: pastilha + nome */}
-            <div className="flex items-start gap-3">
+            {/* Linha 1: identidade, valor, repetição e origem */}
+            <div className="grid items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_9rem]">
               <Popover open={aparenciaOpen} onOpenChange={setAparenciaOpen}>
                 <PopoverAnchor asChild>
                   <button
@@ -348,7 +413,6 @@ export function BudgetFormDialog({
                 htmlFor="budget-nome"
                 rotulo="Nome"
                 erro={formState.errors.nome?.message}
-                className="flex-1"
               >
                 <Input
                   id="budget-nome"
@@ -360,18 +424,10 @@ export function BudgetFormDialog({
                   {...register("nome")}
                 />
               </Campo>
-            </div>
 
-            {/* Valores e datas: uma linha de quatro no desktop */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Campo
                 htmlFor="budget-valor"
                 rotulo="Valor por ciclo"
-                ajuda={
-                  periodicidadeMeses > 1
-                    ? `Vale para os ${periodicidadeMeses} meses.`
-                    : undefined
-                }
                 erro={formState.errors.valorPadrao?.message}
               >
                 <Controller
@@ -391,99 +447,6 @@ export function BudgetFormDialog({
                 />
               </Campo>
 
-              <Campo
-                htmlFor="budget-fechamento"
-                rotulo="O ciclo começa no dia"
-                ajuda={
-                  <>
-                    Ciclo atual: {formatDate(previa.inicio).slice(0, 5)} a{" "}
-                    {formatDate(previa.fim).slice(0, 5)}
-                  </>
-                }
-                erro={formState.errors.diaFechamento?.message}
-              >
-                <Input
-                  id="budget-fechamento"
-                  type="number"
-                  min={1}
-                  max={31}
-                  inputMode="numeric"
-                  className="max-sm:h-12"
-                  aria-invalid={Boolean(formState.errors.diaFechamento)}
-                  {...register("diaFechamento", { valueAsNumber: true })}
-                />
-              </Campo>
-
-              <Campo
-                rotulo="Começa em"
-                erro={formState.errors.dataInicio?.message}
-              >
-                <MonthPicker
-                  month={dataInicio}
-                  onChange={(month) =>
-                    form.setValue("dataInicio", month, {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    })
-                  }
-                  className="w-full justify-start border border-input bg-background px-3 text-sm font-normal"
-                />
-              </Campo>
-
-              <Campo
-                rotulo="Termina em (opcional)"
-                erro={formState.errors.dataFim?.message}
-              >
-                <div className="flex gap-1">
-                  <MonthPicker
-                    month={dataFim ?? dataInicio}
-                    empty={!dataFim}
-                    placeholder="Sem data final"
-                    onChange={(month) =>
-                      form.setValue("dataFim", month, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      })
-                    }
-                    className="w-full justify-start border border-input bg-background px-3 text-sm font-normal"
-                  />
-                  {dataFim && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-11 w-11 shrink-0"
-                      onClick={() =>
-                        form.setValue("dataFim", null, {
-                          shouldValidate: true,
-                          shouldDirty: true,
-                        })
-                      }
-                      aria-label="Remover data final"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </Campo>
-            </div>
-
-            <BudgetCategoryField
-              id="budget-categorias"
-              options={formData.categories}
-              value={categoriaIds}
-              onChange={(ids) =>
-                form.setValue("categoriaIds", ids, {
-                  shouldValidate: true,
-                  shouldDirty: true,
-                })
-              }
-              budgetId={budget?.id}
-              error={formState.errors.categoriaIds?.message}
-            />
-
-            {/* Regras do envelope: 3 colunas fixas, tudo visível */}
-            <div className="grid gap-3 border-t border-border pt-3 lg:grid-cols-3">
               <Campo htmlFor="budget-periodicidade" rotulo="Repete">
                 <Controller
                   control={control}
@@ -512,11 +475,7 @@ export function BudgetFormDialog({
                 />
               </Campo>
 
-              <Campo
-                htmlFor="budget-origens"
-                rotulo="Gastos que contam"
-                erro={undefined}
-              >
+              <Campo htmlFor="budget-origens" rotulo="Gastos que contam">
                 <Controller
                   control={control}
                   name="origens"
@@ -533,133 +492,207 @@ export function BudgetFormDialog({
                   )}
                 />
               </Campo>
-
-              <Campo
-                htmlFor="budget-cartao"
-                rotulo="Vincular a um cartão"
-              >
-                <Controller
-                  control={control}
-                  name="cartaoId"
-                  render={({ field }) => (
-                    <NativeSelect
-                      id="budget-cartao"
-                      value={field.value ?? ""}
-                      onChange={(event) => {
-                        const id = event.target.value || null;
-                        field.onChange(id);
-                        const card = formData.cards.find(
-                          (item) => item.id === id,
-                        );
-                        if (card) {
-                          form.setValue("diaFechamento", card.diaFechamento, {
-                            shouldValidate: true,
-                            shouldDirty: true,
-                          });
-                        }
-                      }}
-                    >
-                      <option value="">Nenhum</option>
-                      {formData.cards
-                        .filter((card) => !card.arquivado)
-                        .map((card) => (
-                          <option key={card.id} value={card.id}>
-                            {card.nome}
-                          </option>
-                        ))}
-                    </NativeSelect>
-                  )}
-                />
-              </Campo>
             </div>
 
-            {/* Reserva e sobra */}
-            <div className="grid gap-3 border-t border-border pt-3 lg:grid-cols-3">
-              <Campo htmlFor="budget-conta" rotulo="Reservar na conta">
-                <Controller
-                  control={control}
-                  name="contaId"
-                  render={({ field }) => (
-                    <NativeSelect
-                      id="budget-conta"
-                      value={field.value ?? ""}
-                      onChange={(event) =>
-                        field.onChange(event.target.value || null)
-                      }
-                    >
-                      <option value="">Conta principal</option>
-                      {formData.accounts.map((account) => (
-                        <option
-                          key={account.id}
-                          value={account.id}
-                          disabled={
-                            account.arquivada && account.id !== field.value
-                          }
-                        >
-                          {account.nome}
-                          {account.arquivada ? " (arquivada)" : ""}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  )}
-                />
-              </Campo>
-
-              <Campo
-                htmlFor="budget-sobra"
-                rotulo="Sobra"
-                ajuda={
-                  !podePassarAdiante ? "Crie outro orçamento primeiro." : undefined
-                }
-              >
-                <Controller
-                  control={control}
-                  name="sobraPolicy"
-                  render={({ field }) => (
-                    <NativeSelect
-                      id="budget-sobra"
-                      value={field.value ?? "liberar"}
-                      onChange={(event) => field.onChange(event.target.value)}
-                    >
-                      <option value="liberar">Liberar para o saldo</option>
-                      <option value="rolar">Passar para o próximo ciclo</option>
-                      <option value="realocar" disabled={!podePassarAdiante}>
-                        Passar para outro orçamento
-                      </option>
-                    </NativeSelect>
-                  )}
-                />
-              </Campo>
-
-              {visivel.destino && (
+            {/* Bloco Período: dia e mês de início em um campo só */}
+            <section className="space-y-1.5 rounded-xl border border-border bg-surface-low p-3">
+              <div className="grid gap-2 sm:grid-cols-3">
                 <Campo
-                  htmlFor="budget-sobra-destino"
-                  rotulo="Passar para"
-                  erro={formState.errors.sobraDestinoBudgetId?.message}
+                  htmlFor="budget-inicio"
+                  rotulo="O primeiro ciclo começa em"
+                  erro={
+                    formState.errors.dataInicio?.message ??
+                    formState.errors.diaFechamento?.message
+                  }
                 >
+                  <DatePicker
+                    id="budget-inicio"
+                    value={dataDoCampo}
+                    onChange={escolherData}
+                    className="max-sm:h-12"
+                  />
+                </Campo>
+
+                <Campo
+                  rotulo="Termina em (opcional)"
+                  erro={formState.errors.dataFim?.message}
+                >
+                  <div className="flex gap-1">
+                    <MonthPicker
+                      month={dataFim ?? dataInicio}
+                      empty={!dataFim}
+                      placeholder="Sem data final"
+                      onChange={(month) =>
+                        form.setValue("dataFim", month, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="w-full justify-start border border-input bg-background px-3 text-sm font-normal"
+                    />
+                    {dataFim && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-11 w-11 shrink-0"
+                        onClick={() =>
+                          form.setValue("dataFim", null, {
+                            shouldValidate: true,
+                            shouldDirty: true,
+                          })
+                        }
+                        aria-label="Remover data final"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </Campo>
+
+                <Campo htmlFor="budget-cartao" rotulo="Vincular a um cartão">
                   <Controller
                     control={control}
-                    name="sobraDestinoBudgetId"
+                    name="cartaoId"
                     render={({ field }) => (
                       <NativeSelect
-                        id="budget-sobra-destino"
+                        id="budget-cartao"
+                        value={field.value ?? ""}
+                        onChange={(event) =>
+                          vincularCartao(event.target.value || null)
+                        }
+                      >
+                        <option value="">Nenhum</option>
+                        {formData.cards
+                          .filter((card) => !card.arquivado)
+                          .map((card) => (
+                            <option key={card.id} value={card.id}>
+                              {card.nome}
+                            </option>
+                          ))}
+                      </NativeSelect>
+                    )}
+                  />
+                </Campo>
+              </div>
+
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Período
+                </span>
+                <p className="text-sm font-semibold leading-snug">{frase}</p>
+              </div>
+
+              {diaDoCartao && (
+                <p className="text-xs text-muted-foreground">
+                  Dia copiado do {diaDoCartao}.
+                </p>
+              )}
+            </section>
+
+            <BudgetCategoryField
+              id="budget-categorias"
+              options={formData.categories}
+              value={categoriaIds}
+              onChange={(ids) =>
+                form.setValue("categoriaIds", ids, {
+                  shouldValidate: true,
+                  shouldDirty: true,
+                })
+              }
+              budgetId={budget?.id}
+              error={formState.errors.categoriaIds?.message}
+            />
+
+            {/* Reserva e sobra */}
+            <div className="grid gap-3 border-t border-border pt-2 lg:grid-cols-2">
+              <Campo htmlFor="budget-conta" rotulo="Reservar na conta">
+                  <Controller
+                    control={control}
+                    name="contaId"
+                    render={({ field }) => (
+                      <NativeSelect
+                        id="budget-conta"
                         value={field.value ?? ""}
                         onChange={(event) =>
                           field.onChange(event.target.value || null)
                         }
                       >
-                        <option value="">Escolha o orçamento</option>
-                        {destinations.map((item) => (
-                          <option key={item.budgetId} value={item.budgetId}>
-                            {item.budgetNome}
+                        <option value="">Conta principal</option>
+                        {formData.accounts.map((account) => (
+                          <option
+                            key={account.id}
+                            value={account.id}
+                            disabled={
+                              account.arquivada && account.id !== field.value
+                            }
+                          >
+                            {account.nome}
+                            {account.arquivada ? " (arquivada)" : ""}
                           </option>
                         ))}
                       </NativeSelect>
                     )}
                   />
                 </Campo>
-              )}
 
+                <Campo
+                  htmlFor="budget-sobra"
+                  rotulo="Sobra"
+                  ajuda={
+                    !podePassarAdiante
+                      ? "Crie outro orçamento primeiro."
+                      : undefined
+                  }
+                >
+                  <Controller
+                    control={control}
+                    name="sobraPolicy"
+                    render={({ field }) => (
+                      <NativeSelect
+                        id="budget-sobra"
+                        value={field.value ?? "liberar"}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      >
+                        <option value="liberar">Liberar para o saldo</option>
+                        <option value="rolar">Passar para o próximo ciclo</option>
+                        <option value="realocar" disabled={!podePassarAdiante}>
+                          Passar para outro orçamento
+                        </option>
+                      </NativeSelect>
+                    )}
+                  />
+                </Campo>
+
+                {visivel.destino && (
+                  <Campo
+                    htmlFor="budget-sobra-destino"
+                    rotulo="Passar para"
+                    className="lg:col-span-2"
+                    erro={formState.errors.sobraDestinoBudgetId?.message}
+                  >
+                    <Controller
+                      control={control}
+                      name="sobraDestinoBudgetId"
+                      render={({ field }) => (
+                        <NativeSelect
+                          id="budget-sobra-destino"
+                          value={field.value ?? ""}
+                          onChange={(event) =>
+                            field.onChange(event.target.value || null)
+                          }
+                        >
+                          <option value="">Escolha o orçamento</option>
+                          {destinations.map((item) => (
+                            <option key={item.budgetId} value={item.budgetId}>
+                              {item.budgetNome}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      )}
+                    />
+                  </Campo>
+                )}
               <LinhaDeSwitch
                 id="budget-antecedencia"
                 rotulo="Reservar com 1 ciclo de antecedência"
@@ -685,7 +718,6 @@ export function BudgetFormDialog({
                 <LinhaDeSwitch
                   id="budget-sobra-fechar"
                   rotulo="Esperar eu fechar o ciclo antes de mover a sobra"
-                  className="lg:col-span-2"
                 >
                   <Controller
                     control={control}
@@ -705,7 +737,8 @@ export function BudgetFormDialog({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5">
+          {/* Rodapé com fundo próprio: o corpo rola por baixo sem vazar. */}
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-4 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:px-5">
             <Button
               type="button"
               variant="ghost"

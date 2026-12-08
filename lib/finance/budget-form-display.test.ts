@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  dataDoPrimeiroCiclo,
+  dividirDataEmCiclo,
+  fraseDoPeriodo,
   opcaoDeSobraVisivel,
   ordenarComSelecionadasPrimeiro,
   podeRealocar,
   previaDoCiclo,
+  primeiroCicloDeHoje,
   resumoDaReserva,
   resumoDoBlocoCiclo,
   resumoDosGastos,
@@ -22,17 +26,12 @@ describe("previaDoCiclo", () => {
     });
   });
 
-  it("dia 10 mostra o ciclo que contém hoje", () => {
+  it("dia 10 usa o ciclo do mês de hoje", () => {
+    // O ciclo é o do mês informado, não o que contém a data: quem escolhe
+    // dezembro quer o ciclo que começa em dezembro.
     expect(previaDoCiclo(10, HOJE)).toEqual({
       inicio: "2026-12-10",
       fim: "2027-01-09",
-    });
-  });
-
-  it("antes do dia de fechamento pertence ao ciclo anterior", () => {
-    expect(previaDoCiclo(10, "2026-12-09")).toEqual({
-      inicio: "2026-11-10",
-      fim: "2026-12-09",
     });
   });
 
@@ -44,8 +43,7 @@ describe("previaDoCiclo", () => {
   });
 
   it("dia 31 em fevereiro bissexto começa no dia 29", () => {
-    // A prévia usa a mesma conta do motor: o fechamento é limitado ao último
-    // dia de cada mês, então o dia 29 é o início do ciclo de fevereiro.
+    // Mesma conta do motor: o dia é limitado ao último dia do mês.
     expect(previaDoCiclo(31, "2028-02-29")).toEqual({
       inicio: "2028-02-29",
       fim: "2028-03-30",
@@ -53,13 +51,7 @@ describe("previaDoCiclo", () => {
   });
 
   it("dia 31 em fevereiro comum começa no dia 28", () => {
-    // Antes do fechamento (dia 31 limitado a 28) ainda estamos no ciclo que
-    // começou em 31/01 e termina em 27/02.
     expect(previaDoCiclo(31, "2027-02-15")).toEqual({
-      inicio: "2027-01-31",
-      fim: "2027-02-27",
-    });
-    expect(previaDoCiclo(31, "2027-03-01")).toEqual({
       inicio: "2027-02-28",
       fim: "2027-03-30",
     });
@@ -73,6 +65,128 @@ describe("previaDoCiclo", () => {
 
   it("é determinística para a mesma entrada", () => {
     expect(previaDoCiclo(10, HOJE)).toEqual(previaDoCiclo(10, HOJE));
+  });
+});
+
+describe("dividirDataEmCiclo", () => {
+  it("separa dia e mês sem criar formato novo", () => {
+    expect(dividirDataEmCiclo("2026-12-10")).toEqual({
+      diaFechamento: 10,
+      dataInicio: "2026-12",
+    });
+  });
+
+  it("funciona na virada do ano e no último dia do mês", () => {
+    expect(dividirDataEmCiclo("2027-01-01")).toEqual({
+      diaFechamento: 1,
+      dataInicio: "2027-01",
+    });
+    expect(dividirDataEmCiclo("2026-12-31")).toEqual({
+      diaFechamento: 31,
+      dataInicio: "2026-12",
+    });
+  });
+});
+
+describe("dataDoPrimeiroCiclo", () => {
+  it("dia 1 devolve o primeiro dia do mês", () => {
+    expect(dataDoPrimeiroCiclo(1, "2026-12")).toBe("2026-12-01");
+  });
+
+  it("dia 10 devolve o dia 10 do mês", () => {
+    expect(dataDoPrimeiroCiclo(10, "2026-12")).toBe("2026-12-10");
+  });
+
+  it("dia 31 em mês curto cai no último dia", () => {
+    expect(dataDoPrimeiroCiclo(31, "2027-02")).toBe("2027-02-28");
+    expect(dataDoPrimeiroCiclo(31, "2028-02")).toBe("2028-02-29");
+  });
+
+  it("dia 29 de fevereiro só existe em ano bissexto", () => {
+    expect(dataDoPrimeiroCiclo(29, "2028-02")).toBe("2028-02-29");
+    expect(dataDoPrimeiroCiclo(29, "2027-02")).toBe("2027-02-28");
+  });
+
+  it("aceita virada de ano", () => {
+    expect(dataDoPrimeiroCiclo(31, "2026-12")).toBe("2026-12-31");
+  });
+});
+
+describe("primeiroCicloDeHoje", () => {
+  it("cria no ciclo do mês de hoje, dia 1", () => {
+    expect(primeiroCicloDeHoje("2026-12-07")).toEqual({
+      diaFechamento: 1,
+      dataInicio: "2026-12",
+    });
+  });
+});
+
+describe("fraseDoPeriodo", () => {
+  it("mensal, sem data final, mostra o ciclo do mês", () => {
+    expect(
+      fraseDoPeriodo({
+        diaFechamento: 10,
+        dataInicio: "2026-12",
+        periodicidadeMeses: 1,
+        dataFim: null,
+      }),
+    ).toBe("10/12/2026 a 09/01/2027 · repete todo dia 10");
+  });
+
+  it("dia 1 mostra o mês de calendário", () => {
+    expect(
+      fraseDoPeriodo({
+        diaFechamento: 1,
+        dataInicio: "2026-12",
+        periodicidadeMeses: 1,
+        dataFim: null,
+      }),
+    ).toBe("01/12/2026 a 31/12/2026 · repete todo dia 1");
+  });
+
+  it("periodicidade 3 descreve a repetição", () => {
+    expect(
+      fraseDoPeriodo({
+        diaFechamento: 10,
+        dataInicio: "2026-12",
+        periodicidadeMeses: 3,
+        dataFim: null,
+      }),
+    ).toBe("10/12/2026 a 09/01/2027 · a cada 3 meses, todo dia 10");
+  });
+
+  it("periodicidade 12 continua sendo um ciclo", () => {
+    expect(
+      fraseDoPeriodo({
+        diaFechamento: 10,
+        dataInicio: "2027-01",
+        periodicidadeMeses: 12,
+        dataFim: null,
+      }),
+    ).toBe("10/01/2027 a 09/02/2027 · a cada 12 meses, todo dia 10");
+  });
+
+  it("com data final, o fim é o último dia do último ciclo", () => {
+    expect(
+      fraseDoPeriodo({
+        diaFechamento: 10,
+        dataInicio: "2026-12",
+        periodicidadeMeses: 1,
+        dataFim: "2027-03",
+      }),
+    ).toBe("10/12/2026 a 09/04/2027 · repete todo dia 10");
+  });
+
+  it("maio de 2027 mostra maio, nunca dezembro", () => {
+    // Regressão do "Maio 2027 + Ciclo atual: 01/12 a 31/12".
+    const frase = fraseDoPeriodo({
+      diaFechamento: 1,
+      dataInicio: "2027-05",
+      periodicidadeMeses: 1,
+      dataFim: null,
+    });
+    expect(frase).toContain("01/05/2027");
+    expect(frase).not.toContain("12/2026");
   });
 });
 
