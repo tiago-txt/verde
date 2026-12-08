@@ -6,8 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowDownToLine,
   ArrowRightLeft,
-  CreditCard,
   Loader2,
+  Pencil,
   RotateCw,
   X,
   type LucideIcon,
@@ -270,8 +270,6 @@ export function BudgetFormDialog({
    * garante round-trip exato para dia 31 e 29/02.
    */
   const [dataAlterada, setDataAlterada] = useState(false);
-  /** Dia que veio do cartão vinculado; some se o usuário editar a data. */
-  const [diaDoCartao, setDiaDoCartao] = useState<string | null>(null);
 
   const form = useForm<BudgetFormValues>({
     resolver: zodResolver(createBudgetSchema) as Resolver<BudgetFormValues>,
@@ -298,7 +296,6 @@ export function BudgetFormDialog({
     setError(null);
     setAparenciaOpen(false);
     setDataAlterada(false);
-    setDiaDoCartao(null);
     reset(defaultValues(budget, formData, ciclo));
   }, [open, budget, formData, ciclo, reset]);
 
@@ -345,7 +342,6 @@ export function BudgetFormDialog({
     if (!iso) return;
     const { diaFechamento: dia, dataInicio: mes } = dividirDataEmCiclo(iso);
     setDataAlterada(true);
-    setDiaDoCartao(null);
     form.setValue("diaFechamento", dia, {
       shouldValidate: true,
       shouldDirty: true,
@@ -356,20 +352,20 @@ export function BudgetFormDialog({
     });
   }
 
-  /** Vincular cartão copia o dia de fechamento, mantendo o mês. */
+  /**
+   * Escolher um cartão copia o dia de fechamento, mantendo o mês. O cartão
+   * fica salvo no orçamento, mas não filtra nenhum gasto — é só o atalho para
+   * não digitar o dia.
+   */
   function vincularCartao(id: string | null) {
     form.setValue("cartaoId", id, { shouldDirty: true });
     const card = formData.cards.find((item) => item.id === id);
-    if (!card) {
-      setDiaDoCartao(null);
-      return;
-    }
+    if (!card) return;
     setDataAlterada(true);
     form.setValue("diaFechamento", card.diaFechamento, {
       shouldValidate: true,
       shouldDirty: true,
     });
-    setDiaDoCartao(card.nome);
   }
 
   return (
@@ -400,72 +396,83 @@ export function BudgetFormDialog({
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-4 sm:space-y-1.5 sm:p-3.5">
             <FormError message={error} />
 
-            {/* Linha 1: identidade, valor e repetição */}
+            {/* Linha 1: identidade, valor e repetição. No mobile, a pastilha
+                divide a linha com o Nome; no desktop vira coluna própria. */}
             <div className="grid items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)_9rem_9rem]">
-              <Popover open={aparenciaOpen} onOpenChange={setAparenciaOpen}>
-                <PopoverAnchor asChild>
-                  <button
-                    type="button"
-                    onClick={() => setAparenciaOpen((current) => !current)}
-                    aria-haspopup="dialog"
-                    aria-expanded={aparenciaOpen}
-                    aria-label="Escolher cor e ícone"
-                    className="shrink-0 rounded-[12px] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <EntityTile
-                      kind="orcamento"
-                      entity={{ nome: "Orçamento", cor, icone }}
-                      size="md"
-                    />
-                  </button>
-                </PopoverAnchor>
-                <PopoverContent align="start" className="w-[min(92vw,340px)] p-3">
-                  <div className="space-y-3">
-                    <div className="space-y-2">
-                      <p className="text-xs text-muted-foreground">Cor</p>
-                      <Controller
-                        control={control}
-                        name="cor"
-                        render={({ field }) => (
-                          <ColorPicker
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
+              <div className="flex items-end gap-3 sm:contents">
+                <Popover open={aparenciaOpen} onOpenChange={setAparenciaOpen}>
+                  <PopoverAnchor asChild>
+                    <button
+                      type="button"
+                      onClick={() => setAparenciaOpen((current) => !current)}
+                      aria-haspopup="dialog"
+                      aria-expanded={aparenciaOpen}
+                      aria-label="Escolher cor e ícone"
+                      className="relative shrink-0 rounded-[12px] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <EntityTile
+                        kind="orcamento"
+                        entity={{ nome: "Orçamento", cor, icone }}
+                        size="md"
                       />
+                      {/* Lápis sobreposto: diz que a pastilha é editável. */}
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-sm"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </span>
+                    </button>
+                  </PopoverAnchor>
+                  <PopoverContent align="start" className="w-[min(92vw,340px)] p-3">
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">Cor</p>
+                        <Controller
+                          control={control}
+                          name="cor"
+                          render={({ field }) => (
+                            <ColorPicker
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">Ícone</p>
+                        <Controller
+                          control={control}
+                          name="icone"
+                          render={({ field }) => (
+                            <IconPicker
+                              value={field.value}
+                              onChange={field.onChange}
+                            />
+                          )}
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <p className="text-xs text-muted-foreground">Ícone</p>
-                      <Controller
-                        control={control}
-                        name="icone"
-                        render={({ field }) => (
-                          <IconPicker
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
+                  </PopoverContent>
+                </Popover>
 
-              <Campo
-                htmlFor="budget-nome"
-                rotulo="Nome"
-                erro={formState.errors.nome?.message}
-              >
-                <Input
-                  id="budget-nome"
-                  placeholder="Ex.: Mercado"
-                  autoComplete="off"
-                  autoFocus={!budget && !isTouch()}
-                  className="max-sm:h-12"
-                  aria-invalid={Boolean(formState.errors.nome)}
-                  {...register("nome")}
-                />
-              </Campo>
+                <Campo
+                  htmlFor="budget-nome"
+                  rotulo="Nome"
+                  erro={formState.errors.nome?.message}
+                  className="flex-1 sm:flex-none"
+                >
+                  <Input
+                    id="budget-nome"
+                    placeholder="Ex.: Mercado"
+                    autoComplete="off"
+                    autoFocus={!budget && !isTouch()}
+                    className="max-sm:h-12"
+                    aria-invalid={Boolean(formState.errors.nome)}
+                    {...register("nome")}
+                  />
+                </Campo>
+              </div>
 
               <Campo
                 htmlFor="budget-valor"
@@ -518,9 +525,10 @@ export function BudgetFormDialog({
               </Campo>
             </div>
 
-            {/* Bloco Período: data única, fim opcional e o cartão como detalhe */}
+            {/* Bloco Período: a data define o ciclo; o cartão é atalho para
+                copiar o dia de fechamento, não um filtro de gastos. */}
             <section className="space-y-1.5 rounded-xl border border-border bg-surface-low p-3">
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <Campo
                   htmlFor="budget-inicio"
                   rotulo="O primeiro ciclo começa em"
@@ -573,36 +581,34 @@ export function BudgetFormDialog({
                     )}
                   </div>
                 </Campo>
-
-                <Campo htmlFor="budget-cartao" rotulo="Cartão">
-                  <Controller
-                    control={control}
-                    name="cartaoId"
-                    render={({ field }) => (
-                      <BudgetCardLink
-                        id="budget-cartao"
-                        cards={formData.cards}
-                        value={field.value ?? null}
-                        onChange={vincularCartao}
-                      />
-                    )}
-                  />
-                </Campo>
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Período
-                </span>
-                <p className="text-sm font-semibold leading-snug">{frase}</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Período
+                  </span>
+                  <p className="text-sm font-semibold leading-snug">{frase}</p>
+                </div>
+                {/*
+                 * O cartão só copia o dia de fechamento; nada mais do
+                 * formulário usa o vínculo. Por isso não é um campo: é um
+                 * atalho ao lado da frase, e o próprio botão mostra o cartão
+                 * escolhido. A data e a frase do período confirmam a cópia.
+                 */}
+                <Controller
+                  control={control}
+                  name="cartaoId"
+                  render={({ field }) => (
+                    <BudgetCardLink
+                      id="budget-cartao"
+                      cards={formData.cards}
+                      value={field.value ?? null}
+                      onChange={vincularCartao}
+                    />
+                  )}
+                />
               </div>
-
-              {diaDoCartao && (
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                  Dia copiado do {diaDoCartao}.
-                </p>
-              )}
             </section>
 
             <BudgetCategoryField

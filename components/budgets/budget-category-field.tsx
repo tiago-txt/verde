@@ -148,13 +148,13 @@ export function BudgetCategoryField({
       )}
 
       {/*
-       * Desktop: altura de duas linhas inteiras, rolando dentro da caixa — com
-       * 40 categorias, deixá-la crescer empurraria o resto do formulário para
-       * fora da tela. A altura fecha no vão entre linhas, então nenhum cartão
-       * aparece pela metade. No mobile a grade cresce e a única rolagem é a do
-       * formulário.
+       * Mobile: 3 colunas com 4 linhas visíveis (12 cartões) e rolagem dentro
+       * da caixa — sem isso, as 40 categorias viram um bloco alto demais e
+       * empurram conta e sobra para longe. Desktop: duas linhas inteiras. Em
+       * ambos a altura fecha no vão entre linhas, então nenhum cartão aparece
+       * pela metade.
        */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border p-2 sm:max-h-[calc(2*4.25rem+0.625rem+0.5rem)] sm:auto-rows-[4.25rem] sm:grid-cols-5 sm:overflow-y-auto lg:grid-cols-6">
+      <div className="grid max-h-[calc(4*4.25rem+3*0.375rem+0.5rem+2px)] auto-rows-[4.25rem] grid-cols-3 gap-1.5 overflow-y-auto rounded-xl border border-border p-2 pb-0 sm:max-h-[calc(2*4.25rem+0.375rem+0.5rem+2px)] sm:grid-cols-5 sm:pb-1.5 lg:grid-cols-6">
         {itens.length === 0 ? (
           <p className="col-span-full px-2 py-3 text-xs text-muted-foreground">
             Nenhuma categoria de despesa encontrada.
