@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { purchaseEditHref } from "@/lib/navigation/overlays";
 import { BudgetProgress } from "./budget-progress";
 import { descricaoDoPeriodo, periodicidadeLabel } from "./budget-period";
+import { MoveCycleIcon } from "./move-cycle-icon";
 
 type BudgetDetailDialogProps = {
   detail: BudgetCycleDetail | null;
@@ -517,7 +518,7 @@ export function BudgetDetailDialog({
                     onClick={() => mover(1)}
                     disabled={isPending || Boolean(motivoAdiar)}
                   >
-                    <CalendarClock className="h-3.5 w-3.5" />
+                    <MoveCycleIcon direction="forward" className="h-4 w-4" />
                     {cicloLongo
                       ? "Adiar um mês"
                       : `Adiar para ${formatMonthTitle(addMonths(summary.ciclo, 1))}`}
@@ -535,7 +536,7 @@ export function BudgetDetailDialog({
                     onClick={() => mover(-1)}
                     disabled={isPending || Boolean(motivoAdiantar)}
                   >
-                    <CalendarClock className="h-3.5 w-3.5" />
+                    <MoveCycleIcon direction="back" className="h-4 w-4" />
                     {cicloLongo
                       ? "Adiantar um mês"
                       : `Adiantar para ${formatMonthTitle(addMonths(summary.ciclo, -1))}`}
