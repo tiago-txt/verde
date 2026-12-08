@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, X } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowRightLeft,
+  CreditCard,
+  Loader2,
+  RotateCw,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,16 +43,43 @@ import {
   type BudgetFormValues,
 } from "@/lib/validation/budgets";
 import {
+  contaDaReserva,
   dataDoPrimeiroCiclo,
   dividirDataEmCiclo,
   fraseDoPeriodo,
   opcaoDeSobraVisivel,
   podeRealocar,
 } from "@/lib/finance/budget-form-display";
+import type { BudgetSobraPolicy } from "@/lib/db/schema";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import { BudgetCategoryField } from "./budget-category-field";
+import { BudgetAccountSelect } from "./budget-account-select";
+import { BudgetCardLink } from "./budget-card-link";
 import { BUDGET_PERIODICIDADE_OPTIONS } from "./budget-period";
+
+/** Destino da sobra, com ícone que diz o efeito de cada um. */
+const OPCOES_DE_SOBRA: Array<{
+  value: BudgetSobraPolicy;
+  label: string;
+  icone: LucideIcon;
+}> = [
+  {
+    value: "liberar",
+    label: "Liberar para o saldo",
+    icone: ArrowDownToLine,
+  },
+  {
+    value: "rolar",
+    label: "Passar para o próximo ciclo",
+    icone: RotateCw,
+  },
+  {
+    value: "realocar",
+    label: "Passar para outro orçamento",
+    icone: ArrowRightLeft,
+  },
+];
 
 type BudgetFormDialogProps = {
   open: boolean;
@@ -187,7 +222,12 @@ function Campo({
 /**
  * Interruptor com a linha inteira como alvo. O Radix renderiza um `<button>`,
  * então `<label>` não aciona; o texto acessível vem de `aria-labelledby`.
+ * O alvo de toque do controle é ampliado por um `after` invisível, sem mexer
+ * no desenho nem no layout.
  */
+const ALVO_DO_SWITCH =
+  "relative after:absolute after:-inset-x-0 after:-inset-y-3 after:content-['']";
+
 function LinhaDeSwitch({
   id,
   rotulo,
@@ -205,7 +245,9 @@ function LinhaDeSwitch({
         <span id={`${id}-rotulo`} className="min-w-0 flex-1 text-xs">
           {rotulo}
         </span>
-        {children}
+        <div className="flex min-h-11 min-w-11 items-center justify-end pl-1">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -358,8 +400,8 @@ export function BudgetFormDialog({
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-4 sm:space-y-1.5 sm:p-3.5">
             <FormError message={error} />
 
-            {/* Linha 1: identidade, valor, repetição e origem */}
-            <div className="grid items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)_9rem_9rem_9rem]">
+            {/* Linha 1: identidade, valor e repetição */}
+            <div className="grid items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1fr)_9rem_9rem]">
               <Popover open={aparenciaOpen} onOpenChange={setAparenciaOpen}>
                 <PopoverAnchor asChild>
                   <button
@@ -474,29 +516,11 @@ export function BudgetFormDialog({
                   )}
                 />
               </Campo>
-
-              <Campo htmlFor="budget-origens" rotulo="Gastos que contam">
-                <Controller
-                  control={control}
-                  name="origens"
-                  render={({ field }) => (
-                    <NativeSelect
-                      id="budget-origens"
-                      value={field.value}
-                      onChange={(event) => field.onChange(event.target.value)}
-                    >
-                      <option value="todas">Conta e cartão</option>
-                      <option value="cartao">Só cartão</option>
-                      <option value="contas">Só contas</option>
-                    </NativeSelect>
-                  )}
-                />
-              </Campo>
             </div>
 
-            {/* Bloco Período: dia e mês de início em um campo só */}
+            {/* Bloco Período: data única, fim opcional e o cartão como detalhe */}
             <section className="space-y-1.5 rounded-xl border border-border bg-surface-low p-3">
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 <Campo
                   htmlFor="budget-inicio"
                   rotulo="O primeiro ciclo começa em"
@@ -550,27 +574,17 @@ export function BudgetFormDialog({
                   </div>
                 </Campo>
 
-                <Campo htmlFor="budget-cartao" rotulo="Vincular a um cartão">
+                <Campo htmlFor="budget-cartao" rotulo="Cartão">
                   <Controller
                     control={control}
                     name="cartaoId"
                     render={({ field }) => (
-                      <NativeSelect
+                      <BudgetCardLink
                         id="budget-cartao"
-                        value={field.value ?? ""}
-                        onChange={(event) =>
-                          vincularCartao(event.target.value || null)
-                        }
-                      >
-                        <option value="">Nenhum</option>
-                        {formData.cards
-                          .filter((card) => !card.arquivado)
-                          .map((card) => (
-                            <option key={card.id} value={card.id}>
-                              {card.nome}
-                            </option>
-                          ))}
-                      </NativeSelect>
+                        cards={formData.cards}
+                        value={field.value ?? null}
+                        onChange={vincularCartao}
+                      />
                     )}
                   />
                 </Campo>
@@ -584,7 +598,8 @@ export function BudgetFormDialog({
               </div>
 
               {diaDoCartao && (
-                <p className="text-xs text-muted-foreground">
+                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
                   Dia copiado do {diaDoCartao}.
                 </p>
               )}
@@ -605,135 +620,175 @@ export function BudgetFormDialog({
             />
 
             {/* Reserva e sobra */}
-            <div className="grid gap-3 border-t border-border pt-2 lg:grid-cols-2">
-              <Campo htmlFor="budget-conta" rotulo="Reservar na conta">
+            <div className="space-y-3 border-t border-border pt-3">
+              <div className="grid gap-3 lg:grid-cols-2">
+                <Campo
+                  htmlFor="budget-conta"
+                  rotulo="Conta da reserva"
+                  ajuda="O valor reservado sai do saldo previsto desta conta."
+                >
                   <Controller
                     control={control}
                     name="contaId"
                     render={({ field }) => (
-                      <NativeSelect
+                      <BudgetAccountSelect
                         id="budget-conta"
+                        accounts={formData.accounts}
+                        selected={contaDaReserva(
+                          field.value ?? null,
+                          formData.defaultAccountId,
+                          formData.accounts,
+                        )}
+                        onChange={(accountId) => field.onChange(accountId)}
+                      />
+                    )}
+                  />
+                </Campo>
+
+                <Campo htmlFor="budget-origens" rotulo="Gastos que contam">
+                  <Controller
+                    control={control}
+                    name="origens"
+                    render={({ field }) => (
+                      <NativeSelect
+                        id="budget-origens"
+                        value={field.value}
+                        onChange={(event) => field.onChange(event.target.value)}
+                      >
+                        <option value="todas">Conta e cartão</option>
+                        <option value="cartao">Só cartão</option>
+                        <option value="contas">Só contas</option>
+                      </NativeSelect>
+                    )}
+                  />
+                </Campo>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-xs text-muted-foreground">
+                  O que fazer com a sobra
+                </span>
+                <Controller
+                  control={control}
+                  name="sobraPolicy"
+                  render={({ field }) => (
+                    <div
+                      role="radiogroup"
+                      aria-label="O que fazer com a sobra"
+                      className="grid gap-1.5 sm:grid-cols-3"
+                    >
+                      {OPCOES_DE_SOBRA.map((option) => {
+                        const ativo = (field.value ?? "liberar") === option.value;
+                        const desabilitado =
+                          option.value === "realocar" && !podePassarAdiante;
+                        const Icone = option.icone;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={ativo}
+                            disabled={desabilitado}
+                            onClick={() => field.onChange(option.value)}
+                            className={cn(
+                              "flex min-h-12 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                              ativo
+                                ? "border-primary/50 bg-primary/10 text-primary"
+                                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
+                            )}
+                          >
+                            <Icone
+                              className="h-4 w-4 shrink-0"
+                              aria-hidden="true"
+                            />
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                />
+                {!podePassarAdiante && (
+                  <p className="text-xs text-muted-foreground">
+                    Crie outro orçamento para poder passar a sobra adiante.
+                  </p>
+                )}
+              </div>
+
+              {visivel.destino && (
+                <Campo
+                  htmlFor="budget-sobra-destino"
+                  rotulo="Passar para"
+                  erro={formState.errors.sobraDestinoBudgetId?.message}
+                >
+                  <Controller
+                    control={control}
+                    name="sobraDestinoBudgetId"
+                    render={({ field }) => (
+                      <NativeSelect
+                        id="budget-sobra-destino"
                         value={field.value ?? ""}
                         onChange={(event) =>
                           field.onChange(event.target.value || null)
                         }
                       >
-                        <option value="">Conta principal</option>
-                        {formData.accounts.map((account) => (
-                          <option
-                            key={account.id}
-                            value={account.id}
-                            disabled={
-                              account.arquivada && account.id !== field.value
-                            }
-                          >
-                            {account.nome}
-                            {account.arquivada ? " (arquivada)" : ""}
+                        <option value="">Escolha o orçamento</option>
+                        {destinations.map((item) => (
+                          <option key={item.budgetId} value={item.budgetId}>
+                            {item.budgetNome}
                           </option>
                         ))}
                       </NativeSelect>
                     )}
                   />
                 </Campo>
+              )}
 
-                <Campo
-                  htmlFor="budget-sobra"
-                  rotulo="Sobra"
-                  ajuda={
-                    !podePassarAdiante
-                      ? "Crie outro orçamento primeiro."
-                      : undefined
-                  }
-                >
-                  <Controller
-                    control={control}
-                    name="sobraPolicy"
-                    render={({ field }) => (
-                      <NativeSelect
-                        id="budget-sobra"
-                        value={field.value ?? "liberar"}
-                        onChange={(event) => field.onChange(event.target.value)}
-                      >
-                        <option value="liberar">Liberar para o saldo</option>
-                        <option value="rolar">Passar para o próximo ciclo</option>
-                        <option value="realocar" disabled={!podePassarAdiante}>
-                          Passar para outro orçamento
-                        </option>
-                      </NativeSelect>
-                    )}
-                  />
-                </Campo>
-
-                {visivel.destino && (
-                  <Campo
-                    htmlFor="budget-sobra-destino"
-                    rotulo="Passar para"
-                    className="lg:col-span-2"
-                    erro={formState.errors.sobraDestinoBudgetId?.message}
-                  >
-                    <Controller
-                      control={control}
-                      name="sobraDestinoBudgetId"
-                      render={({ field }) => (
-                        <NativeSelect
-                          id="budget-sobra-destino"
-                          value={field.value ?? ""}
-                          onChange={(event) =>
-                            field.onChange(event.target.value || null)
-                          }
-                        >
-                          <option value="">Escolha o orçamento</option>
-                          {destinations.map((item) => (
-                            <option key={item.budgetId} value={item.budgetId}>
-                              {item.budgetNome}
-                            </option>
-                          ))}
-                        </NativeSelect>
-                      )}
-                    />
-                  </Campo>
-                )}
-              <LinhaDeSwitch
-                id="budget-antecedencia"
-                rotulo="Reservar com 1 ciclo de antecedência"
-              >
-                <Controller
-                  control={control}
-                  name="antecedenciaCiclos"
-                  render={({ field }) => (
-                    <Switch
-                      id="budget-antecedencia"
-                      checked={field.value === 1}
-                      onCheckedChange={(checked) =>
-                        field.onChange(checked ? 1 : 0)
-                      }
-                      contrast
-                      aria-labelledby="budget-antecedencia-rotulo"
-                    />
-                  )}
-                />
-              </LinhaDeSwitch>
-
-              {visivel.esperarFechamento && (
+              <div className="grid gap-2 sm:grid-cols-2">
                 <LinhaDeSwitch
-                  id="budget-sobra-fechar"
-                  rotulo="Esperar eu fechar o ciclo antes de mover a sobra"
+                  id="budget-antecedencia"
+                  rotulo="Reservar com 1 ciclo de antecedência"
                 >
                   <Controller
                     control={control}
-                    name="sobraApenasAoFechar"
+                    name="antecedenciaCiclos"
                     render={({ field }) => (
                       <Switch
-                        id="budget-sobra-fechar"
-                        checked={field.value ?? false}
-                        onCheckedChange={field.onChange}
+                        id="budget-antecedencia"
+                        checked={field.value === 1}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked ? 1 : 0)
+                        }
                         contrast
-                        aria-labelledby="budget-sobra-fechar-rotulo"
+                        aria-labelledby="budget-antecedencia-rotulo"
+                        className={ALVO_DO_SWITCH}
                       />
                     )}
                   />
                 </LinhaDeSwitch>
-              )}
+
+                {visivel.esperarFechamento && (
+                  <LinhaDeSwitch
+                    id="budget-sobra-fechar"
+                    rotulo="Aguardar o fechamento do ciclo antes de mover a sobra"
+                  >
+                    <Controller
+                      control={control}
+                      name="sobraApenasAoFechar"
+                      render={({ field }) => (
+                        <Switch
+                          id="budget-sobra-fechar"
+                          checked={field.value ?? false}
+                          onCheckedChange={field.onChange}
+                          contrast
+                          aria-labelledby="budget-sobra-fechar-rotulo"
+                          className={ALVO_DO_SWITCH}
+                        />
+                      )}
+                    />
+                  </LinhaDeSwitch>
+                )}
+              </div>
             </div>
           </div>
 

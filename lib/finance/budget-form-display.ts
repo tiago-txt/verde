@@ -94,6 +94,33 @@ function dataCurta(iso: string): string {
   return formatDate(iso);
 }
 
+export type ContaDaReserva = {
+  id: string;
+  nome: string;
+  cor: string;
+  icone: string;
+  arquivada: boolean;
+};
+
+/**
+ * Conta que o formulário mostra em "Conta da reserva". Sem escolha salva, a
+ * action usa a conta padrão do workspace — então é ela que o campo deve
+ * exibir, para não parecer que a reserva não tem conta. Sem padrão, a primeira
+ * ativa; sem nenhuma, nada.
+ */
+export function contaDaReserva<T extends ContaDaReserva>(
+  contaId: string | null,
+  contaPadraoId: string | null,
+  contas: readonly T[],
+): T | null {
+  return (
+    contas.find((conta) => conta.id === contaId) ??
+    contas.find((conta) => conta.id === contaPadraoId) ??
+    contas.find((conta) => !conta.arquivada) ??
+    null
+  );
+}
+
 const GASTOS_LABEL: Record<BudgetOrigin, string> = {
   todas: "Conta e cartão",
   cartao: "Só cartão",

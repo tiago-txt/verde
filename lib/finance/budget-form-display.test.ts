@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  contaDaReserva,
   dataDoPrimeiroCiclo,
   dividirDataEmCiclo,
   fraseDoPeriodo,
@@ -313,6 +314,35 @@ describe("temValorNaoPadrao", () => {
     expect(temValorNaoPadrao({ ...padrao, sobraApenasAoFechar: true })).toBe(true);
     expect(temValorNaoPadrao({ ...padrao, dataInicio: "2027-01" })).toBe(true);
     expect(temValorNaoPadrao({ ...padrao, dataFim: "2027-06" })).toBe(true);
+  });
+});
+
+describe("contaDaReserva", () => {
+  const contas = [
+    { id: "a", nome: "Antiga", cor: "x", icone: "Wallet", arquivada: true },
+    { id: "b", nome: "Conta Salário", cor: "y", icone: "Wallet", arquivada: false },
+  ];
+
+  it("usa a conta escolhida", () => {
+    expect(contaDaReserva("a", "b", contas)?.id).toBe("a");
+  });
+
+  it("sem escolha cai na conta padrão, que é a que a action usa", () => {
+    // A action grava `contaId ?? conta padrão`; o campo precisa mostrar o
+    // mesmo nome, senão a reserva parece órfã.
+    expect(contaDaReserva(null, "b", contas)?.nome).toBe("Conta Salário");
+  });
+
+  it("sem padrão usa a primeira ativa, nunca a arquivada", () => {
+    expect(contaDaReserva(null, null, contas)?.id).toBe("b");
+  });
+
+  it("sem contas devolve null", () => {
+    expect(contaDaReserva(null, null, [])).toBeNull();
+  });
+
+  it("id desconhecido (conta apagada) não quebra: segue para o padrão", () => {
+    expect(contaDaReserva("sumiu", "b", contas)?.id).toBe("b");
   });
 });
 

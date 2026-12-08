@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
-import { EntityTile } from "@/components/entity-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategoryIcon } from "@/components/category-icon";
@@ -27,8 +26,10 @@ type BudgetCategoryFieldProps = {
 /**
  * Grade de categorias sempre visível, com multisseleção direta.
  *
- * O filtro "Selecionadas primeiro" sobe as marcadas sem mudar a lista: o pai
- * continua antes dos filhos, então o desenho da árvore se mantém legível.
+ * A própria grade mostra o que está marcado; por isso não há uma lista de
+ * "selecionadas" acima dela. A busca fica atrás de um botão: o caso comum é
+ * escolher entre as categorias visíveis, não filtrar. O filtro "Selecionadas
+ * antes" sobe as marcadas sem mudar a lista — o pai continua antes dos filhos.
  */
 export function BudgetCategoryField({
   id,
@@ -39,6 +40,7 @@ export function BudgetCategoryField({
   error,
 }: BudgetCategoryFieldProps) {
   const [search, setSearch] = useState("");
+  const [buscando, setBuscando] = useState(false);
   /**
    * Ordem da grade. `null` = automático: com algo escolhido, as selecionadas
    * vão para a frente (é o que interessa ao editar); sem nada escolhido, a
@@ -62,13 +64,6 @@ export function BudgetCategoryField({
     return ordenarComSelecionadasPrimeiro(comPai, value);
   }, [options, search, soSelecionadas, value]);
 
-  const selecionadas = useMemo(() => {
-    const porId = new Map(options.map((option) => [option.id, option]));
-    return value
-      .map((categoryId) => porId.get(categoryId))
-      .filter((option): option is BudgetCategoryOption => Boolean(option));
-  }, [options, value]);
-
   function toggle(categoryId: string) {
     onChange(
       value.includes(categoryId)
@@ -77,10 +72,18 @@ export function BudgetCategoryField({
     );
   }
 
+  function fecharBusca() {
+    setSearch("");
+    setBuscando(false);
+  }
+
   return (
-    <div className="space-y-1">
-      <div className="flex items-end justify-between gap-3">
-        <Label htmlFor={id} className="text-xs text-muted-foreground">
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label
+          htmlFor={buscando ? id : undefined}
+          className="text-xs text-muted-foreground"
+        >
           Categorias
           {value.length > 0 && (
             <span className="ml-1.5 font-normal">
@@ -88,76 +91,70 @@ export function BudgetCategoryField({
             </span>
           )}
         </Label>
-        {/* Controle real de ordenação: diz o que está ativo e o que o clique faz. */}
-        <button
-          type="button"
-          onClick={() => setOrdem(soSelecionadas ? "original" : "selecionadas")}
-          aria-pressed={soSelecionadas}
-          className={cn(
-            "rounded-md px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            soSelecionadas
-              ? "text-primary"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {soSelecionadas ? "Mostrar na ordem original" : "Mostrar selecionadas antes"}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => (buscando ? fecharBusca() : setBuscando(true))}
+            aria-label={buscando ? "Fechar busca" : "Buscar categoria"}
+            aria-expanded={buscando}
+            className={cn(
+              "grid h-11 w-11 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-12 max-sm:w-12",
+              buscando
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {buscando ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <Search className="h-4 w-4" />
+            )}
+          </button>
+          {/* Controle real de ordenação: diz o que está ativo e o que o clique faz. */}
+          <button
+            type="button"
+            onClick={() =>
+              setOrdem(soSelecionadas ? "original" : "selecionadas")
+            }
+            aria-pressed={soSelecionadas}
+            className={cn(
+              "min-h-11 rounded-md px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-12",
+              soSelecionadas
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {soSelecionadas ? "Ordem original" : "Selecionadas antes"}
+          </button>
+        </div>
       </div>
 
-      {selecionadas.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {selecionadas.map((category) => (
-            <li key={category.id}>
-              <span className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface-low py-0.5 pl-1 pr-0.5">
-                <EntityTile
-                  kind="categoria"
-                  entity={{
-                    id: category.id,
-                    nome: category.nome,
-                    icone: category.icone,
-                    cor: category.cor,
-                  }}
-                  size="xs"
-                />
-                <span className="max-w-40 truncate text-xs">
-                  {category.nome}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => toggle(category.id)}
-                  aria-label={`Remover ${category.nome}`}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
+      {buscando && (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id={id}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar categoria"
+            aria-label="Buscar categoria"
+            className="pl-9 max-sm:h-12"
+            autoComplete="off"
+          />
+        </div>
       )}
 
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          id={id}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar categoria"
-          aria-label="Buscar categoria"
-          className="pl-9 max-sm:h-12"
-          autoComplete="off"
-        />
-      </div>
-
       {/*
-       * A caixa mostra exatamente uma linha de cartões (3,25rem) mais o
-       * padding e a borda superiores e o gap que precede a linha seguinte.
-       * Assim o corte cai no vão, nunca no meio de um cartão.
+       * Desktop: altura de duas linhas inteiras, rolando dentro da caixa — com
+       * 40 categorias, deixá-la crescer empurraria o resto do formulário para
+       * fora da tela. A altura fecha no vão entre linhas, então nenhum cartão
+       * aparece pela metade. No mobile a grade cresce e a única rolagem é a do
+       * formulário.
        */}
-      <div className="grid max-h-[calc(3.25rem+0.5rem+0.375rem+1px)] auto-rows-[3.25rem] grid-cols-4 gap-1.5 overflow-y-auto rounded-xl border border-border p-2 sm:grid-cols-8 lg:grid-cols-10">
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border p-2 sm:max-h-[calc(2*4.25rem+0.625rem+0.5rem)] sm:auto-rows-[4.25rem] sm:grid-cols-5 sm:overflow-y-auto lg:grid-cols-6">
         {itens.length === 0 ? (
           <p className="col-span-full px-2 py-3 text-xs text-muted-foreground">
             Nenhuma categoria de despesa encontrada.
@@ -185,7 +182,7 @@ export function BudgetCategoryField({
                 }
                 onClick={() => toggle(category.id)}
                 className={cn(
-                  "relative flex h-full min-h-[3.25rem] flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl border px-1 py-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border px-1 py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   checked
                     ? "border-primary/50 bg-primary/10 text-primary"
                     : "border-border hover:border-primary/40 hover:bg-accent",
