@@ -37,7 +37,7 @@ export default async function ConfiguracoesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Configurações"
-        description="Sua conta, aparência e informações do servidor."
+        description="Sua conta, aparência e preferências."
       />
 
       {restricted && adminAccess && (
@@ -223,7 +223,6 @@ export default async function ConfiguracoesPage() {
             </span>
             <div>
               <CardTitle>Dados e backup</CardTitle>
-              <CardDescription>Um único arquivo SQLite.</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">

@@ -435,25 +435,6 @@ async function MonthBlock({
                 style={{ width: `${ratio.despesaShare * 100}%` }}
               />
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {ratio.excedeu ? (
-                <>
-                  Despesas superam receitas em{" "}
-                  <span className="tabular font-medium text-destructive">
-                    {formatCurrency(Math.abs(ratio.economia))}
-                  </span>
-                  .
-                </>
-              ) : (
-                <>
-                  Economia do mês:{" "}
-                  <span className="tabular font-medium text-result-accent">
-                    {formatCurrency(ratio.economia)}
-                  </span>
-                  .
-                </>
-              )}
-            </p>
           </div>
         )}
       </CardContent>

@@ -46,7 +46,7 @@ import type { AccountType } from "@/lib/db/schema";
 import { formatCurrency } from "@/lib/format";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
-import { resumoContas } from "@/lib/design/accounts-display";
+import { resumoArquivadas } from "@/lib/design/accounts-display";
 
 const TYPE_LABELS: Record<AccountType, string> = {
   corrente: "Conta corrente",
@@ -158,7 +158,7 @@ export function AccountsView({ accounts }: { accounts: AccountWithBalance[] }) {
           <StatCard
             title="Contas ativas"
             value={String(activeCount)}
-            hint={resumoContas(activeCount, archivedCount)}
+            hint={resumoArquivadas(archivedCount)}
             icon={Landmark}
             tone="neutral"
           />

@@ -1,12 +1,11 @@
 import { countLabel } from "./plural";
 
 /**
- * Resumo do cabeçalho de Contas: quantas estão ativas e, só quando existirem,
- * quantas estão arquivadas. O total não se repete: "3 ativas" já é a contagem
- * que importa, e "4 no total" repetiria o número em outra forma.
+ * Complemento do card "Contas ativas": o número de contas ativas já é o valor
+ * do card, então o texto de apoio só acrescenta quantas estão arquivadas — e
+ * desaparece quando não há nenhuma.
  */
-export function resumoContas(ativas: number, arquivadas: number): string {
-  const base = countLabel(ativas, "ativa", "ativas");
-  if (arquivadas === 0) return base;
-  return `${base} · ${countLabel(arquivadas, "arquivada", "arquivadas")}`;
+export function resumoArquivadas(arquivadas: number): string | undefined {
+  if (arquivadas <= 0) return undefined;
+  return countLabel(arquivadas, "arquivada", "arquivadas");
 }
