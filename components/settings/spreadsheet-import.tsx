@@ -49,6 +49,7 @@ import {
 import type { SpreadsheetImportRequestInput } from "@/lib/validation/import";
 import { sha256Hex } from "@/lib/finance/sha256";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 import { addDaysISO, todayISO } from "@/lib/dates";
 import {
   detectRecurrencesFromSpreadsheet,
@@ -1307,7 +1308,7 @@ export function SpreadsheetImport({
         return;
       }
       setImported(
-        `${response.imported} lançamento(s) importado(s). ${response.ignored} ignorado(s), ${response.duplicates} duplicado(s) detectado(s).`,
+        `${countLabel(response.imported, "lançamento importado", "lançamentos importados")}. ${countLabel(response.ignored, "ignorado", "ignorados")}, ${countLabel(response.duplicates, "duplicado detectado", "duplicados detectados")}.`,
       );
       setConfirmUndo(false);
       setPreview(null);
@@ -1327,7 +1328,7 @@ export function SpreadsheetImport({
       setConfirmUndo(false);
       setImported(null);
       toast({
-        description: `${response.count ?? 0} lançamento(s) removido(s).`,
+        description: `${countLabel(response.count ?? 0, "lançamento removido", "lançamentos removidos")}.`,
         tone: "success",
       });
       router.refresh();
@@ -1426,16 +1427,26 @@ export function SpreadsheetImport({
         {analysis && (
           <div className="space-y-2 rounded-md border border-border p-3">
             <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{analysis.sheets.length} aba(s)</Badge>
               <Badge variant="secondary">
-                {analysis.sheets.filter((sheet) => sheet.kind === "conta").length}{" "}
-                conta(s)
+                {countLabel(analysis.sheets.length, "aba", "abas")}
               </Badge>
               <Badge variant="secondary">
-                {analysis.sheets.filter((sheet) => sheet.kind === "cartao").length}{" "}
-                cartão(ões)
+                {countLabel(
+                  analysis.sheets.filter((sheet) => sheet.kind === "conta").length,
+                  "conta",
+                  "contas",
+                )}
               </Badge>
-              <Badge variant="secondary">{analysis.totals.rows} linha(s)</Badge>
+              <Badge variant="secondary">
+                {countLabel(
+                  analysis.sheets.filter((sheet) => sheet.kind === "cartao").length,
+                  "cartão",
+                  "cartões",
+                )}
+              </Badge>
+              <Badge variant="secondary">
+                {countLabel(analysis.totals.rows, "linha", "linhas")}
+              </Badge>
               <Badge variant="secondary">
                 {analysis.totals.byKind.conta} em contas
               </Badge>
@@ -1444,12 +1455,12 @@ export function SpreadsheetImport({
               </Badge>
               {analysis.totals.zeros > 0 && (
                 <Badge variant="warning">
-                  {analysis.totals.zeros} valor(es) zero
+                  {countLabel(analysis.totals.zeros, "valor zero", "valores zero")}
                 </Badge>
               )}
               {analysis.totals.invalid > 0 && (
                 <Badge variant="destructive">
-                  {analysis.totals.invalid} inválida(s)
+                  {countLabel(analysis.totals.invalid, "inválida", "inválidas")}
                 </Badge>
               )}
               {analysis.carryOver.length > 0 && (
@@ -1459,13 +1470,20 @@ export function SpreadsheetImport({
               )}
               {analysis.cartaoAdicional.length > 0 && (
                 <Badge variant="warning">
-                  {analysis.cartaoAdicional.length} cartão adicional
+                  {countLabel(
+                    analysis.cartaoAdicional.length,
+                    "cartão adicional",
+                    "cartões adicionais",
+                  )}
                 </Badge>
               )}
               {analysis.rows.filter((row) => row.observacao).length > 0 && (
                 <Badge variant="secondary">
-                  {analysis.rows.filter((row) => row.observacao).length}{" "}
-                  observação(ões)
+                  {countLabel(
+                    analysis.rows.filter((row) => row.observacao).length,
+                    "observação",
+                    "observações",
+                  )}
                 </Badge>
               )}
             </div>
@@ -1654,7 +1672,7 @@ export function SpreadsheetImport({
                           <td className="p-2">
                             <span className="font-medium">{sheet.name}</span>
                             <span className="block text-muted-foreground">
-                              {sheet.rowCount} linha(s)
+                              {countLabel(sheet.rowCount, "linha", "linhas")}
                             </span>
                           </td>
                           <td className="p-2">
@@ -2030,11 +2048,12 @@ export function SpreadsheetImport({
             {paymentGroups.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">
-                  Pagamentos de fatura ({paymentGroups.length} grupo(s))
+                  Pagamentos de fatura ({countLabel(paymentGroups.length, "grupo", "grupos")})
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="success">
-                    {autoPaymentCount} resolvido(s) automaticamente
+                    {countLabel(autoPaymentCount, "resolvido", "resolvidos")}{" "}
+                    automaticamente
                   </Badge>
                   <Badge
                     variant={
@@ -2051,11 +2070,14 @@ export function SpreadsheetImport({
                     com cartão e mês
                   </Badge>
                   <Badge variant="secondary">
-                    {analysis.genericPayments.reduce(
-                      (sum, group) => sum + group.count,
-                      0,
-                    )}{" "}
-                    genérico(s)
+                    {countLabel(
+                      analysis.genericPayments.reduce(
+                        (sum, group) => sum + group.count,
+                        0,
+                      ),
+                      "genérico",
+                      "genéricos",
+                    )}
                   </Badge>
                   {analysis.divergentPayments.length > 0 && (
                     <Badge variant="destructive">
@@ -2075,16 +2097,18 @@ export function SpreadsheetImport({
                 </p>
                 {autoHistoricalCards > 0 && (
                   <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-                    {autoHistoricalCards} cartão(ões) histórico(s) citado(s) nos
-                    pagamentos serão criados arquivados automaticamente. Use
-                    “Revisar todos” para trocar por um cartão existente.
+                    {autoHistoricalCards === 1
+                      ? "1 cartão histórico citado nos pagamentos será criado arquivado automaticamente."
+                      : `${countLabel(autoHistoricalCards, "cartão histórico citado", "cartões históricos citados")} nos pagamentos serão criados arquivados automaticamente.`}{" "}
+                    Use “Revisar todos” para trocar por um cartão existente.
                   </p>
                 )}
                 {attentionPaymentGroups.length > 0 ? (
                   <>
                     <p className="text-xs font-medium">
-                      Faltam {attentionPaymentGroups.length} pagamento(s) para
-                      conciliar:
+                      {attentionPaymentGroups.length === 1
+                        ? "Falta 1 pagamento para conciliar:"
+                        : `Faltam ${countLabel(attentionPaymentGroups.length, "pagamento", "pagamentos")} para conciliar:`}
                     </p>
                     {renderPaymentTable(baseAttentionPaymentGroups, false)}
                   </>
@@ -2144,9 +2168,13 @@ export function SpreadsheetImport({
                   </label>
                   <span className="text-xs text-muted-foreground">
                     {selectedRecurrenceKeys.size} de{" "}
-                    {recurrenceCandidates.length} selecionada(s)
+                    {recurrenceCandidates.length} selecionadas
                     {recentRecurrenceKeys.size < recurrenceCandidates.length
-                      ? ` · ${recurrenceCandidates.length - recentRecurrenceKeys.size} antiga(s) desmarcada(s)`
+                      ? ` · ${countLabel(
+                          recurrenceCandidates.length - recentRecurrenceKeys.size,
+                          "antiga desmarcada",
+                          "antigas desmarcadas",
+                        )}`
                       : ""}
                   </span>
                   <div className="ml-auto flex flex-wrap gap-1">
@@ -2667,12 +2695,13 @@ export function SpreadsheetImport({
                     Ignorar todos
                   </Button>
                   <span className="self-center text-xs text-muted-foreground">
-                    {
+                    {countLabel(
                       analysis.zeros.filter(
                         (row) => zeroFor(row.id) !== "ignorar",
-                      ).length
-                    }{" "}
-                    selecionado(s)
+                      ).length,
+                      "selecionado",
+                      "selecionados",
+                    )}
                   </span>
                 </div>
                 <div className="max-h-64 overflow-auto">
@@ -2727,8 +2756,9 @@ export function SpreadsheetImport({
             )}
             {analysis.correcoes.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                {analysis.correcoes.length} linha(s) de correção de saldo entram
-                como lançamento normal, conforme o sinal.
+                {analysis.correcoes.length === 1
+                  ? "1 linha de correção de saldo entra como lançamento normal, conforme o sinal."
+                  : `${countLabel(analysis.correcoes.length, "linha", "linhas")} de correção de saldo entram como lançamento normal, conforme o sinal.`}
               </p>
             )}
 
@@ -2800,30 +2830,36 @@ export function SpreadsheetImport({
         {step === 3 && preview?.ok && (
           <div className="space-y-3 rounded-md border border-border p-3">
             <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{preview.counts.rows} linha(s)</Badge>
+              <Badge variant="secondary">
+                {countLabel(preview.counts.rows, "linha", "linhas")}
+              </Badge>
               <Badge variant="success">
-                {preview.counts.importable} importável(is)
+                {countLabel(preview.counts.importable, "importável", "importáveis")}
               </Badge>
               <Badge variant="secondary">
-                {preview.counts.ignored} ignorada(s)
+                {countLabel(preview.counts.ignored, "ignorada", "ignoradas")}
               </Badge>
               <Badge variant="secondary">
-                {preview.counts.byType.despesa} despesa(s)
+                {countLabel(preview.counts.byType.despesa, "despesa", "despesas")}
               </Badge>
               <Badge variant="secondary">
-                {preview.counts.byType.receita} receita(s)
+                {countLabel(preview.counts.byType.receita, "receita", "receitas")}
               </Badge>
               <Badge variant="secondary">
-                {preview.counts.byType.transferencia} transferência(s)
+                {countLabel(
+                  preview.counts.byType.transferencia,
+                  "transferência",
+                  "transferências",
+                )}
               </Badge>
               {preview.counts.zeros > 0 && (
                 <Badge variant="warning">
-                  {preview.counts.zeros} zero(s)
+                  {countLabel(preview.counts.zeros, "zero", "zeros")}
                 </Badge>
               )}
               {preview.counts.duplicates > 0 && (
                 <Badge variant="warning">
-                  {preview.counts.duplicates} duplicada(s)
+                  {countLabel(preview.counts.duplicates, "duplicada", "duplicadas")}
                 </Badge>
               )}
             </div>

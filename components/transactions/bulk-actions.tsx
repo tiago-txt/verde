@@ -27,6 +27,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { FormError } from "@/components/form-feedback";
 import { inferRecurrenceFrequency } from "@/lib/finance/recurrence-detection";
 import type { RecurrenceFrequency } from "@/lib/db/schema";
+import { countLabel } from "@/lib/design/plural";
 import { CategoryPicker } from "./category-picker";
 import type { TransactionFormData } from "@/lib/db/queries/transactions";
 
@@ -58,7 +59,7 @@ export function BulkActionsBar({
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 p-2">
       <span className="min-w-20 px-1 text-sm font-medium text-primary">
-        {selectedCount} selecionado(s)
+        {countLabel(selectedCount, "selecionado", "selecionados")}
       </span>
       <Button type="button" variant="outline" onClick={onSelectAll}>
         <CheckCheck className="h-4 w-4" />
@@ -376,8 +377,8 @@ export function BulkDeleteDialog({
         <DialogHeader>
           <DialogTitle>Excluir selecionados</DialogTitle>
           <DialogDescription>
-            Excluir {count} lançamento(s)? Em séries recorrentes, apenas as
-            ocorrências selecionadas serão removidas.
+            Excluir {countLabel(count, "lançamento", "lançamentos")}? Em séries
+            recorrentes, apenas as ocorrências selecionadas serão removidas.
           </DialogDescription>
         </DialogHeader>
 
@@ -450,9 +451,11 @@ export function BulkRecurrenceDialog({
         <DialogHeader>
           <DialogTitle>Criar recorrência</DialogTitle>
           <DialogDescription>
-            Os {count} lançamento(s) selecionados serão vinculados a uma única
-            série. As próximas ocorrências serão criadas automaticamente a
-            partir da data mais recente.
+            {count === 1
+              ? "O lançamento selecionado será vinculado a uma única série."
+              : `Os ${countLabel(count, "lançamento", "lançamentos")} selecionados serão vinculados a uma única série.`}{" "}
+            As próximas ocorrências serão criadas automaticamente a partir da
+            data mais recente.
           </DialogDescription>
         </DialogHeader>
 

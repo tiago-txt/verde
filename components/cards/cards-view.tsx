@@ -57,6 +57,7 @@ import type { CardWithInvoice } from "@/lib/db/queries/cards";
 import type { CreditCard as CreditCardRow } from "@/lib/db/schema";
 import { todayISO } from "@/lib/dates";
 import { formatCurrency, formatDate, formatMonthTitle } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 import { EntityTile } from "@/components/entity-tile";
 import { cn } from "@/lib/utils";
 import type { CardFormValues } from "@/lib/validation/cards";
@@ -204,7 +205,7 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
       setSplitting(null);
       setSplitPreview(null);
       toast({
-        description: `${response.count ?? 0} lançamento(s) separado(s).`,
+        description: `${countLabel(response.count ?? 0, "lançamento separado", "lançamentos separados")}.`,
         tone: "success",
       });
       router.refresh();
@@ -500,7 +501,7 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
             <DialogTitle>Excluir cartão</DialogTitle>
             <DialogDescription>
               {deleting?.comprasCount
-                ? `“${deleting.nome}” tem ${deleting.comprasCount} lançamento(s). Arquive o cartão para preservar o histórico.`
+                ? `“${deleting.nome}” tem ${countLabel(deleting.comprasCount, "lançamento", "lançamentos")}. Arquive o cartão para preservar o histórico.`
                 : `Excluir “${deleting?.nome}”? Esta ação não remove lançamentos.`}
             </DialogDescription>
           </DialogHeader>
@@ -564,7 +565,9 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
             </NativeSelect>
             <p className="text-xs text-muted-foreground">
               {merging?.comprasCount
-                ? `Serão movidos ${merging.comprasCount} lançamento(s) e todos os pagamentos vinculados.`
+                ? merging.comprasCount === 1
+                  ? "Será movido 1 lançamento e todos os pagamentos vinculados."
+                  : `Serão movidos ${countLabel(merging.comprasCount, "lançamento", "lançamentos")} e todos os pagamentos vinculados.`
                 : "Não há lançamentos vinculados a este cartão."}
             </p>
           </div>
@@ -768,8 +771,9 @@ export function CardsView({ cards, accounts }: CardsViewProps) {
             {splitPreview && (
               <div className="space-y-1 rounded-md border border-border p-3 text-xs text-muted-foreground">
                 <p>
-                  {splitPreview.purchases} compra(s) e{" "}
-                  {splitPreview.payments} pagamento(s) serão movidos.
+                  {countLabel(splitPreview.purchases, "compra", "compras")} e{" "}
+                  {countLabel(splitPreview.payments, "pagamento", "pagamentos")}{" "}
+                  serão movidos.
                 </p>
                 <p>
                   Faturas antigas:{" "}

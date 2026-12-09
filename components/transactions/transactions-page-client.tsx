@@ -927,8 +927,8 @@ export function TransactionsPageClient({
       setSelectedIds(new Set());
       setFlash(
         result.ignored
-          ? `${result.count} lançamento(s) atualizado(s); ${result.ignored} ignorado(s) por tipo/transferência.`
-          : `${result.count} lançamento(s) atualizado(s).`,
+          ? `${countLabel(result.count ?? 0, "lançamento atualizado", "lançamentos atualizados")}; ${countLabel(result.ignored, "ignorado", "ignorados")} por tipo/transferência.`
+          : `${countLabel(result.count ?? 0, "lançamento atualizado", "lançamentos atualizados")}.`,
       );
       if (result.budgetNotice) {
         toast({
@@ -954,7 +954,7 @@ export function TransactionsPageClient({
 
       setBulkBudgetOpen(false);
       setSelectedIds(new Set());
-      setFlash(`${result.count} lançamento(s) atualizado(s).`);
+      setFlash(`${countLabel(result.count ?? 0, "lançamento atualizado", "lançamentos atualizados")}.`);
       if (result.budgetNotice) {
         toast({
           description: result.budgetNotice.message,
@@ -1026,7 +1026,7 @@ export function TransactionsPageClient({
 
       setBulkTagOpen(false);
       setSelectedIds(new Set());
-      setFlash(`${result.count} lançamento(s) marcado(s) com #${tag.nome}.`);
+      setFlash(`${countLabel(result.count ?? 0, "lançamento marcado", "lançamentos marcados")} com #${tag.nome}.`);
       router.refresh();
     });
   }
@@ -1047,7 +1047,7 @@ export function TransactionsPageClient({
 
       setBulkDeleteOpen(false);
       setSelectedIds(new Set());
-      setFlash(`${result.count} lançamento(s) excluído(s).`);
+      setFlash(`${countLabel(result.count ?? 0, "lançamento excluído", "lançamentos excluídos")}.`);
       router.refresh();
     });
   }
@@ -1075,7 +1075,7 @@ export function TransactionsPageClient({
       setBulkRecurrenceOpen(false);
       setSelectedIds(new Set());
       setFlash(
-        `${result.count} lançamento(s) vinculado(s) à recorrência.`,
+        `${countLabel(result.count ?? 0, "lançamento vinculado", "lançamentos vinculados")} à recorrência.`,
       );
       router.refresh();
     });
@@ -1796,8 +1796,9 @@ export function TransactionsPageClient({
           <DialogHeader>
             <DialogTitle>Marcar vencidos como pagos</DialogTitle>
             <DialogDescription>
-              {overdueIds.length} lançamento(s) não pago(s) com data anterior a{" "}
-              {formatDate(today)} serão marcados como pagos.
+              {overdueIds.length === 1
+                ? `1 lançamento não pago com data anterior a ${formatDate(today)} será marcado como pago.`
+                : `${countLabel(overdueIds.length, "lançamento não pago", "lançamentos não pagos")} com data anterior a ${formatDate(today)} serão marcados como pagos.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

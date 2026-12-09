@@ -25,6 +25,7 @@ import {
   type CategoryInput,
 } from "@/lib/validation/categories";
 import { idSchema } from "@/lib/validation/common";
+import { countLabel } from "@/lib/design/plural";
 import type { ActionResult } from "./result";
 
 function revalidateCategories() {
@@ -266,7 +267,7 @@ export async function deleteCategoryAction(input: {
     return {
       ok: false,
       code: "HAS_TRANSACTIONS",
-      error: `Esta categoria possui ${transactionCount} lançamento(s). Escolha outra categoria para mover os lançamentos ou arquive esta categoria.`,
+      error: `Esta categoria possui ${countLabel(transactionCount, "lançamento", "lançamentos")}. Escolha outra categoria para mover os lançamentos ou arquive esta categoria.`,
     };
   }
 

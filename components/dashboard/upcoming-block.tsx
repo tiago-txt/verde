@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { setTransactionPaidAction } from "@/lib/actions/transactions";
 import type { UpcomingExpense } from "@/lib/db/queries/reports";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 
 type UpcomingInvoice = {
   id: string;
@@ -108,7 +109,7 @@ export function UpcomingBlock({ expenses, invoices }: UpcomingBlockProps) {
                 {formatDate(item.date)} ·{" "}
                 {item.dueInDays === 0
                   ? "vence hoje"
-                  : `vence em ${item.dueInDays} dia(s)`}
+                  : `vence em ${countLabel(item.dueInDays, "dia", "dias")}`}
                 {item.kind === "expense" && item.data.categoriaNome
                   ? ` · ${item.data.categoriaNome}`
                   : ""}

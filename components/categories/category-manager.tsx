@@ -57,6 +57,7 @@ import type {
   TagWithCount,
 } from "@/lib/db/queries/categories";
 import type { CategoryType } from "@/lib/db/schema";
+import { countLabel } from "@/lib/design/plural";
 import { cn } from "@/lib/utils";
 
 const TYPE_LABELS: Record<CategoryType, string> = {
@@ -104,12 +105,16 @@ function CategoryRow({
           {category.deletedAt && <Badge variant="secondary">Arquivada</Badge>}
           {category.childrenCount > 0 && (
             <Badge variant="outline">
-              {category.childrenCount} subcategoria(s)
+              {countLabel(
+                category.childrenCount,
+                "subcategoria",
+                "subcategorias",
+              )}
             </Badge>
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          {category.transactionCount} lançamento(s)
+          {countLabel(category.transactionCount, "lançamento", "lançamentos")}
         </p>
       </div>
 
@@ -486,7 +491,7 @@ export function CategoryManager({
             <DialogTitle>Excluir categoria</DialogTitle>
             <DialogDescription>
               {deleting?.transactionCount
-                ? `A categoria "${deleting.nome}" possui ${deleting.transactionCount} lançamento(s). Escolha para onde movê-los antes de excluir.`
+                ? `A categoria "${deleting.nome}" possui ${countLabel(deleting.transactionCount, "lançamento", "lançamentos")}. Escolha para onde movê-los antes de excluir.`
                 : `Tem certeza que deseja excluir "${deleting?.nome}"?`}
             </DialogDescription>
           </DialogHeader>
@@ -514,8 +519,9 @@ export function CategoryManager({
 
           {deleting && deleting.childrenCount > 0 && (
             <p className="text-sm text-destructive">
-              Esta categoria possui {deleting.childrenCount} subcategoria(s).
-              Exclua ou mova as subcategorias primeiro.
+              Esta categoria possui{" "}
+              {countLabel(deleting.childrenCount, "subcategoria", "subcategorias")}
+              . Exclua ou mova as subcategorias primeiro.
             </p>
           )}
 
@@ -568,8 +574,9 @@ export function CategoryManager({
 
           {merging && merging.childrenCount > 0 ? (
             <p className="text-sm text-destructive">
-              Esta categoria possui {merging.childrenCount} subcategoria(s).
-              Mescle ou mova as subcategorias primeiro.
+              Esta categoria possui{" "}
+              {countLabel(merging.childrenCount, "subcategoria", "subcategorias")}
+              . Mescle ou mova as subcategorias primeiro.
             </p>
           ) : (
             <div className="space-y-2">

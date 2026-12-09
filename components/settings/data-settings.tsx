@@ -45,6 +45,7 @@ import {
 import { currentMonth, todayISO } from "@/lib/dates";
 import { monthRange } from "@/lib/dates";
 import { formatDateTime } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 
 type LatestImport = {
   batchId: string;
@@ -188,7 +189,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
         return;
       }
       setResult(
-        `${response.imported} lançamento(s) importado(s). ${response.skippedInvalid} inválido(s), ${response.skippedDuplicates} duplicado(s).`,
+        `${countLabel(response.imported, "lançamento importado", "lançamentos importados")}. ${countLabel(response.skippedInvalid, "inválido", "inválidos")}, ${countLabel(response.skippedDuplicates, "duplicado", "duplicados")}.`,
       );
       setPreview(null);
       toast({ description: "Importação concluída.", tone: "success" });
@@ -206,7 +207,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
       }
       setConfirmUndo(false);
       toast({
-        description: `${response.count ?? 0} lançamento(s) da última importação removido(s).`,
+        description: `${countLabel(response.count ?? 0, "lançamento removido", "lançamentos removidos")} da última importação.`,
         tone: "success",
       });
       router.refresh();
@@ -333,7 +334,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
                 }
                 const c = response.counts;
                 setJsonResult(
-                  `Backup restaurado: ${c.accounts} conta(s), ${c.creditCards} cartão(ões), ${c.categories} categoria(s), ${c.tags} tag(s), ${c.transactions} lançamento(s), ${c.recurrences} recorrência(s) e ${c.budgets} orçamento(s).`,
+                  `Backup restaurado: ${countLabel(c.accounts, "conta", "contas")}, ${countLabel(c.creditCards, "cartão", "cartões")}, ${countLabel(c.categories, "categoria", "categorias")}, ${countLabel(c.tags, "tag", "tags")}, ${countLabel(c.transactions, "lançamento", "lançamentos")}, ${countLabel(c.recurrences, "recorrência", "recorrências")} e ${countLabel(c.budgets, "orçamento", "orçamentos")}.`,
                 );
                 setJsonFile(null);
                 router.refresh();
@@ -377,7 +378,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
             {fileName && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-                {fileName} · {headers.length} coluna(s)
+                {fileName} · {countLabel(headers.length, "coluna", "colunas")}
               </p>
             )}
           </div>
@@ -473,10 +474,18 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
           {preview?.ok && (
             <div className="space-y-2 rounded-md border border-border p-3">
               <div className="flex flex-wrap gap-2 text-xs">
-                <Badge variant="secondary">{preview.total} linha(s)</Badge>
-                <Badge variant="success">{preview.valid} válida(s)</Badge>
-                <Badge variant="warning">{preview.duplicates} duplicada(s)</Badge>
-                <Badge variant="destructive">{preview.invalid} inválida(s)</Badge>
+                <Badge variant="secondary">
+                  {countLabel(preview.total, "linha", "linhas")}
+                </Badge>
+                <Badge variant="success">
+                  {countLabel(preview.valid, "válida", "válidas")}
+                </Badge>
+                <Badge variant="warning">
+                  {countLabel(preview.duplicates, "duplicada", "duplicadas")}
+                </Badge>
+                <Badge variant="destructive">
+                  {countLabel(preview.invalid, "inválida", "inválidas")}
+                </Badge>
               </div>
               {preview.issues.length > 0 && (
                 <div className="max-h-40 overflow-y-auto text-xs">
@@ -517,7 +526,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
           <CardHeader>
             <CardTitle>Última importação</CardTitle>
             <CardDescription>
-              {latestImport.count} lançamento(s) ·{" "}
+              {countLabel(latestImport.count, "lançamento", "lançamentos")} ·{" "}
               {formatDateTime(latestImport.createdAt)}
             </CardDescription>
           </CardHeader>
@@ -634,7 +643,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
                 }
                 setResetText("");
                 setResetResult(
-                  `${response.count ?? 0} lançamento(s) apagado(s). O espaço está pronto para uma nova importação.`,
+                  `${countLabel(response.count ?? 0, "lançamento apagado", "lançamentos apagados")}. O espaço está pronto para uma nova importação.`,
                 );
                 toast({
                   description:

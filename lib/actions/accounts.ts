@@ -13,6 +13,7 @@ import {
 import { accountInputSchema, type AccountInput } from "@/lib/validation/accounts";
 import { invalidateForecastCache } from "@/lib/db/queries/forecast";
 import { idSchema } from "@/lib/validation/common";
+import { countLabel } from "@/lib/design/plural";
 import type { ActionResult } from "./result";
 
 function revalidateAccounts() {
@@ -134,7 +135,7 @@ export async function deleteAccountAction(id: string): Promise<ActionResult> {
     return {
       ok: false,
       code: "HAS_TRANSACTIONS",
-      error: `Esta conta possui ${transactionCount} lançamento(s). Arquive-a em vez de excluir.`,
+      error: `Esta conta possui ${countLabel(transactionCount, "lançamento", "lançamentos")}. Arquive-a em vez de excluir.`,
     };
   }
 

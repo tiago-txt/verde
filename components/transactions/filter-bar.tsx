@@ -45,6 +45,7 @@ import {
   type TransactionStatusFilter,
 } from "@/lib/finance/filters";
 import { listarCategoriasComPai } from "@/lib/finance/categories";
+import { countLabel } from "@/lib/design/plural";
 import { cn } from "@/lib/utils";
 
 type FilterPatch = Partial<
@@ -713,7 +714,11 @@ export function FilterBar({
                 <Label>Categorias</Label>
                 {filters.categorias.length > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    {filters.categorias.length} selecionada(s)
+                    {countLabel(
+                      filters.categorias.length,
+                      "selecionada",
+                      "selecionadas",
+                    )}
                   </span>
                 )}
               </div>

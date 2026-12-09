@@ -4,6 +4,7 @@ import { ArrowRight, Eye, ThumbsDown, ThumbsUp } from "lucide-react";
 import { EntityTile } from "@/components/entity-tile";
 import type { CardInvoiceEvent } from "@/lib/db/queries/cards";
 import { formatCurrency, formatDate, formatMonthTitle } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 import { invoiceProjectionStatus } from "@/lib/design/row-status";
 import { cn } from "@/lib/utils";
 
@@ -104,7 +105,7 @@ export function CardInvoiceRow({
                   {outrosPagadores > 0 && (
                     <span
                       className="shrink-0"
-                      title={`Mais ${outrosPagadores} conta(s)`}
+                      title={`Mais ${countLabel(outrosPagadores, "conta", "contas")}`}
                     >
                       +{outrosPagadores}
                     </span>

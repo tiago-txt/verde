@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import { FormError } from "@/components/form-feedback";
 import type { TagWithCount } from "@/lib/db/queries/categories";
+import { countLabel } from "@/lib/design/plural";
 import {
   createTagAction,
   deleteTagAction,
@@ -124,7 +125,7 @@ export function TagManager({ tags }: { tags: TagWithCount[] }) {
                 {tag.nome}
               </span>
               <Badge variant="secondary">
-                {tag.transactionCount} lançamento(s)
+                {countLabel(tag.transactionCount, "lançamento", "lançamentos")}
               </Badge>
               <Button
                 variant="ghost"

@@ -33,6 +33,7 @@ import {
   normalizeOrphanInstallmentsAction,
 } from "@/lib/actions/transactions";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 
 function typeLabel(tipo: string): string {
   return tipo === "despesa"
@@ -119,7 +120,7 @@ export function DuplicateFinder() {
         description:
           result.fixed === 0
             ? "Nenhum parcelamento para corrigir."
-            : `${result.fixed} parcelamento(s) corrigido(s).`,
+            : `${countLabel(result.fixed, "parcelamento corrigido", "parcelamentos corrigidos")}.`,
         tone: "success",
       });
       scan();
