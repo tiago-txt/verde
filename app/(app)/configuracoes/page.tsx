@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Database, Tags, Users, Wallet, CreditCard, UserRound, ShieldAlert } from "lucide-react";
+import { Database, Tags, Users, Wallet, UserRound, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,56 +60,34 @@ export default async function ConfiguracoesPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Button asChild variant="outline" className="h-12 justify-start">
-          <Link href="/contas">
-            <Wallet className="h-4 w-4" />
-            Contas
-          </Link>
-        </Button>
-        <Button asChild variant="outline" className="h-12 justify-start">
-          <Link href="/cartoes">
-            <CreditCard className="h-4 w-4" />
-            Cartões
-          </Link>
-        </Button>
-        <Button asChild variant="outline" className="h-12 justify-start">
-          <Link href="/configuracoes/categorias">
-            <Tags className="h-4 w-4" />
-            Categorias
-          </Link>
-        </Button>
-        <Button asChild variant="outline" className="h-12 justify-start">
-          <Link href="/configuracoes/dados">
-            <Database className="h-4 w-4" />
-            Dados
-          </Link>
-        </Button>
-      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Perfil</CardTitle>
-            <CardDescription>Dados do seu usuário no Verde.</CardDescription>
+          <CardHeader className="flex-row items-start justify-between space-y-0">
+            <div>
+              <CardTitle>Perfil</CardTitle>
+              <CardDescription>
+                Seu papel e desde quando está no Verde.
+              </CardDescription>
+            </div>
+            <Badge variant={user.role === "admin" ? "default" : "secondary"}>
+              {user.role === "admin" ? "Administrador" : "Membro"}
+            </Badge>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-4">
+            {/* No desktop a sidebar já mostra nome e e-mail; no mobile ela fica
+                oculta, então o bloco de identidade aparece aqui. */}
+            <div className="flex items-center gap-4 lg:hidden">
               <span className="grid h-14 w-14 place-items-center rounded-full bg-primary/15 text-lg font-semibold text-primary">
                 {getInitials(user.nome)}
               </span>
               <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate font-medium">{user.nome}</p>
-                  <Badge variant={user.role === "admin" ? "default" : "secondary"}>
-                    {user.role === "admin" ? "Administrador" : "Membro"}
-                  </Badge>
-                </div>
+                <p className="truncate font-medium">{user.nome}</p>
                 <p className="truncate text-sm text-muted-foreground">
                   {user.email}
                 </p>
               </div>
             </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border pt-4 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <dt className="text-muted-foreground">No Verde desde</dt>
               <dd>{formatDateTime(user.createdAt)}</dd>
             </dl>
