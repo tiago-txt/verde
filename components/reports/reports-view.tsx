@@ -22,7 +22,10 @@ import { CategoryIcon } from "@/components/category-icon";
 import { ReportFiltersBar } from "./report-filters";
 
 const chartFallback = (
-  <div className="h-64 animate-pulse rounded-xl bg-muted/30" />
+  <div
+    aria-hidden="true"
+    className="h-64 animate-pulse rounded-xl border border-border/60 bg-muted/60"
+  />
 );
 const CategoryBars = dynamic(
   () => import("./report-charts").then((module) => module.CategoryBars),

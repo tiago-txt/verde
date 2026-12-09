@@ -357,7 +357,6 @@ export function AppShell({ user, children }: AppShellProps) {
             type="button"
             onClick={() => setMoreOpen(true)}
             aria-pressed={moreActive}
-            aria-label="Mais"
             className={cn(
               "relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               moreActive ? "text-primary" : "text-muted-foreground",
