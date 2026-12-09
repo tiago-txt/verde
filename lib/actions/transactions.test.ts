@@ -499,6 +499,15 @@ describe("edição da série: destacar, converter e encerrar", () => {
       .get();
   }
 
+  function recurrenceAfter(recurrenceId: string) {
+    return testDb.db
+      .select()
+      .from(recurrences)
+      .where(eq(recurrences.workspaceId, user.workspaceId))
+      .all()
+      .find((row) => row.id !== recurrenceId);
+  }
+
   it("destaca só a ocorrência e mantém a série seguinte numa nova recorrência", async () => {
     const { recurrenceId } = await createFixedSeries();
     const march = byDate(recurrenceId, "2024-03-10");
@@ -532,12 +541,7 @@ describe("edição da série: destacar, converter e encerrar", () => {
       .get();
     expect(original?.dataFim).toBe("2024-03-09");
 
-    const renewed = testDb.db
-      .select()
-      .from(recurrences)
-      .where(eq(recurrences.workspaceId, user.workspaceId))
-      .all()
-      .find((row) => row.id !== recurrenceId);
+    const renewed = recurrenceAfter(recurrenceId);
     expect(renewed).toMatchObject({
       dataInicio: "2024-04-10",
       frequencia: "mensal",
@@ -1326,21 +1330,10 @@ describe("edição da série: destacar, converter e encerrar", () => {
     ).toBeTruthy();
   });
 
-  it("recusa data de recorrência só nesta ocorrência ou em todas", async () => {
+  it("muda só a data desta ocorrência separando a série e recusa em todas", async () => {
     const { recurrenceId } = await createFixedSeries();
     const march = byDate(recurrenceId, "2024-03-10");
-
-    const single = await updateTransactionAction(
-      updateInput(march!.id, {
-        data: "2024-05-10",
-        descricao: march!.descricao,
-        valor: march!.valor,
-        pago: march!.pago,
-        repeticao: "fixa",
-        scope: "single",
-      }),
-    );
-    expect(single.ok).toBe(false);
+    expect(march).toBeTruthy();
 
     const all = await updateTransactionAction(
       updateInput(march!.id, {
@@ -1353,6 +1346,47 @@ describe("edição da série: destacar, converter e encerrar", () => {
       }),
     );
     expect(all.ok).toBe(false);
+
+    const single = await updateTransactionAction(
+      updateInput(march!.id, {
+        data: "2024-05-10",
+        descricao: march!.descricao,
+        valor: march!.valor,
+        pago: march!.pago,
+        repeticao: "fixa",
+        scope: "single",
+      }),
+    );
+    expect(single.ok).toBe(true);
+
+    const changed = testDb.db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.id, march!.id))
+      .get();
+    expect(changed).toMatchObject({
+      data: "2024-05-10",
+      recorrenciaId: null,
+    });
+
+    const original = testDb.db
+      .select()
+      .from(recurrences)
+      .where(eq(recurrences.id, recurrenceId))
+      .get();
+    expect(original?.dataFim).toBe("2024-03-09");
+
+    const renewed = recurrenceAfter(recurrenceId);
+    expect(renewed).toMatchObject({
+      dataInicio: "2024-04-10",
+      frequencia: "mensal",
+      ativo: true,
+    });
+
+    expect(byDate(recurrenceId, "2024-02-10")).toBeTruthy();
+    expect(byDate(recurrenceId, "2024-03-10")).toBeUndefined();
+    expect(byDate(renewed!.id, "2024-04-10")).toBeTruthy();
+    expect(byDate(renewed!.id, "2024-06-10")).toBeTruthy();
   });
 
   it("converte as próximas parcelas em série fixa", async () => {    const { groupId } = await createInstallmentSeries();

@@ -88,6 +88,47 @@ function nextRecurrenceDateAfter(
   );
 }
 
+/**
+ * Destaca uma ocorrência de uma série fixa: a série original termina antes
+ * dela e as próximas ocorrências continuam numa nova recorrência, com as
+ * mesmas datas. A ocorrência editada fica avulsa.
+ */
+function splitRecurrenceAround(
+  tx: Tx,
+  workspaceId: string,
+  recurrence: RecurrenceRow,
+  anchorDate: string,
+  now: Date,
+): void {
+  const nextDate = nextRecurrenceDateAfter(recurrence, anchorDate);
+  endRecurrenceBefore(tx, recurrence, anchorDate, now);
+  if (!nextDate) return;
+
+  const nextRecurrenceId = crypto.randomUUID();
+  tx.insert(recurrences)
+    .values({
+      id: nextRecurrenceId,
+      workspaceId,
+      frequencia: recurrence.frequencia,
+      dataInicio: nextDate,
+      dataFim: recurrence.dataFim,
+      ativo: true,
+      template: recurrence.template,
+    })
+    .run();
+  tx.update(transactions)
+    .set({ recorrenciaId: nextRecurrenceId })
+    .where(
+      and(
+        eq(transactions.recorrenciaId, recurrence.id),
+        eq(transactions.workspaceId, workspaceId),
+        gt(transactions.data, anchorDate),
+        isNull(transactions.deletedAt),
+      ),
+    )
+    .run();
+}
+
 /** Diferença em meses entre dois meses ISO (YYYY-MM-DD). */
 function monthDeltaBetween(from: string, to: string): number {
   const [fromYear, fromMonth] = from.slice(0, 7).split("-").map(Number);
@@ -646,11 +687,6 @@ export async function updateTransactionAction(
       "Alterações não podem incluir ocorrências passadas. Use a exclusão para remover o histórico.",
     );
   }
-  if (dateChanged && isFixed && data.scope !== "future") {
-    return fail(
-      "A data de uma recorrência muda desta ocorrência em diante. Escolha “esta e as próximas”.",
-    );
-  }
 
   if (isGrouped && data.tipo !== existing.tipo) {
     return fail(
@@ -994,33 +1030,13 @@ export async function updateTransactionAction(
           // Só esta ocorrência: divide a série em antes/depois para que a
           // geração idempotente não recrie a data destacada.
           if (recurrence) {
-            const nextDate = nextRecurrenceDateAfter(recurrence, existing.data);
-            endRecurrenceBefore(tx, recurrence, existing.data, now);
-            if (nextDate) {
-              const nextRecurrenceId = crypto.randomUUID();
-              tx.insert(recurrences)
-                .values({
-                  id: nextRecurrenceId,
-                  workspaceId,
-                  frequencia: recurrence.frequencia,
-                  dataInicio: nextDate,
-                  dataFim: recurrence.dataFim,
-                  ativo: true,
-                  template: recurrence.template,
-                })
-                .run();
-              tx.update(transactions)
-                .set({ recorrenciaId: nextRecurrenceId })
-                .where(
-                  and(
-                    eq(transactions.recorrenciaId, recurrenceId),
-                    eq(transactions.workspaceId, workspaceId),
-                    gt(transactions.data, existing.data),
-                    isNull(transactions.deletedAt),
-                  ),
-                )
-                .run();
-            }
+            splitRecurrenceAround(
+              tx,
+              workspaceId,
+              recurrence,
+              existing.data,
+              now,
+            );
           }
           tx.update(transactions)
             .set({ ...updateValuesWithDate, recorrenciaId: null })
@@ -1308,6 +1324,24 @@ export async function updateTransactionAction(
             .get();
 
           if (recurrence) {
+            if (data.scope === "single") {
+              // Só esta ocorrência: ela vira avulsa com a data nova; as
+              // anteriores ficam na série e as próximas mantêm as datas.
+              splitRecurrenceAround(
+                tx,
+                workspaceId,
+                recurrence,
+                existing.data,
+                now,
+              );
+              tx.update(transactions)
+                .set({ ...updateValuesWithDate, recorrenciaId: null })
+                .where(eq(transactions.id, data.id))
+                .run();
+              replaceTags(tx, workspaceId, data.id, data.tagIds);
+              return;
+            }
+
             const delta = monthDeltaBetween(existing.data, data.data);
             const selected = tx
               .select({

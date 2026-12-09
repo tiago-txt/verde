@@ -619,7 +619,11 @@ export function TransactionFormDialog({
     (faturaChaveOverride ?? null) !==
       (transaction?.faturaChaveOverride ?? null);
   const dateScopes: Scope[] | undefined =
-    dateChanged || invoiceChanged ? ["future"] : undefined;
+    dateChanged && isFixed
+      ? ["single", "future"]
+      : dateChanged || invoiceChanged
+        ? ["future"]
+        : undefined;
   const paidLocked = mode === "edit" && isGrouped && scope !== "single";
 
   useEffect(() => {
@@ -2918,7 +2922,7 @@ export function TransactionFormDialog({
                 ? "A fatura desta parcela mudou. As próximas parcelas acompanham; as anteriores não serão alteradas."
                 : dateChanged
                   ? isFixed
-                    ? "A data desta ocorrência mudou. As próximas ocorrências serão deslocadas; as passadas não serão alteradas."
+                    ? "“Só este lançamento” separa esta ocorrência da série; “Este e os próximos” desloca as próximas. As passadas não mudam."
                     : "A data desta parcela mudou. As próximas parcelas acompanham; as anteriores não serão alteradas."
                   : undefined
             }
