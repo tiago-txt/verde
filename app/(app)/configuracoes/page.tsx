@@ -175,11 +175,7 @@ export default async function ConfiguracoesPage() {
               </CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Crie subcategorias, arquive categorias antigas e gerencie as tags
-              usadas nos lançamentos.
-            </p>
+          <CardContent>
             <Button asChild variant="outline">
               <Link href="/configuracoes/categorias">
                 <Tags className="h-4 w-4" />
@@ -206,7 +202,7 @@ export default async function ConfiguracoesPage() {
               {user.role !== "admin"
                 ? "Novos usuários são criados pelo administrador do Verde."
                 : adminAccess?.allowed
-                  ? "Crie usuários, redefina senhas e ative/desative contas. Você não vê os dados financeiros de outros usuários."
+                  ? "Crie usuários, redefina senhas e ative ou desative contas."
                   : "As funções de administrador só ficam disponíveis na rede local ou em IPs autorizados."}
             </p>
             {user.role === "admin" && adminAccess?.allowed && (
@@ -231,14 +227,6 @@ export default async function ConfiguracoesPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
-            <p>
-              O banco fica em <code className="rounded bg-muted px-1">./data/verde.db</code>{" "}
-              no servidor. O backup seguro com a API do SQLite está documentado
-              no README.
-            </p>
-            <p>
-              Exportação CSV/JSON, backup completo e importação de lançamentos.
-            </p>
             <Button asChild variant="outline">
               <Link href="/configuracoes/dados">
                 <Database className="h-4 w-4" />
@@ -253,7 +241,7 @@ export default async function ConfiguracoesPage() {
         <CardHeader>
           <CardTitle>Sessão</CardTitle>
           <CardDescription>
-            Encerrar a sessão neste dispositivo. O cookie é httpOnly e assinado.
+            Encerrar a sessão neste dispositivo.
           </CardDescription>
         </CardHeader>
         <CardContent>

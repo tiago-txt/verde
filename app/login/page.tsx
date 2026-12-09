@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Server, ShieldCheck, Smartphone } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/auth/login-form";
+import { mostrarDicaDePrimeiroAcesso } from "@/lib/design/login-display";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 export const metadata: Metadata = {
@@ -117,17 +118,19 @@ export default async function LoginPage({
             </p>
           )}
 
-          <div className="rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
-            Primeiro acesso? O usuário inicial é criado a partir de{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-xs">
-              ADMIN_EMAIL
-            </code>{" "}
-            e{" "}
-            <code className="rounded bg-muted px-1 py-0.5 text-xs">
-              ADMIN_PASSWORD
-            </code>{" "}
-            no primeiro boot.
-          </div>
+          {mostrarDicaDePrimeiroAcesso(process.env.NODE_ENV) && (
+            <div className="rounded-lg border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+              Primeiro acesso? O usuário inicial é criado a partir de{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                ADMIN_EMAIL
+              </code>{" "}
+              e{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">
+                ADMIN_PASSWORD
+              </code>{" "}
+              no primeiro boot.
+            </div>
+          )}
         </div>
       </section>
     </main>

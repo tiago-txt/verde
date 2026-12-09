@@ -45,10 +45,7 @@ export default async function PerfilPage() {
         <Card>
           <CardHeader>
             <CardTitle>Senha</CardTitle>
-            <CardDescription>
-              Troque sua senha quando quiser. Mínimo de 10 caracteres, com letras
-              e números.
-            </CardDescription>
+            <CardDescription>Troque sua senha quando quiser.</CardDescription>
           </CardHeader>
           <CardContent>
             <PasswordSettings />

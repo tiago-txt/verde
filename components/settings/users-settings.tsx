@@ -30,6 +30,7 @@ import {
   setUserActiveAction,
 } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
+import { countLabel } from "@/lib/design/plural";
 
 type Feedback = { tone: "error" | "success"; message: string } | null;
 
@@ -245,7 +246,7 @@ export function UsersSettings({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {users.length} usuário(s). Cada um tem um workspace isolado.
+          {countLabel(users.length, "usuário", "usuários")}
         </p>
         <Button
           type="button"

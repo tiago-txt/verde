@@ -57,7 +57,6 @@ export function LoginForm({ next }: { next?: string }) {
             name="senha"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
-            placeholder="Sua senha"
             required
             disabled={isPending}
             className="pr-12"
@@ -91,9 +90,13 @@ export function LoginForm({ next }: { next?: string }) {
         )}
       </Button>
 
+      {/* No desktop o painel de marca já diz que os dados ficam no servidor;
+          no mobile ele é oculto e esta é a única mensagem de privacidade. */}
       <p className="text-center text-xs text-muted-foreground">
-        Cada usuário acessa apenas o próprio espaço financeiro. Novos acessos
-        podem ser criados pelo administrador.
+        <span className="lg:hidden">
+          Cada usuário acessa apenas o próprio espaço financeiro.{" "}
+        </span>
+        Novos acessos podem ser criados pelo administrador.
       </p>
     </form>
   );

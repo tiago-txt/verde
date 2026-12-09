@@ -205,13 +205,11 @@ export function DeleteAccountSettings() {
           id="excluir-confirmacao"
           name="confirmacao"
           required
-          placeholder="EXCLUIR"
           disabled={pending}
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Isso apaga permanentemente seu workspace e todos os seus dados
-        financeiros. Exporte um backup JSON antes, se quiser guardar uma cópia.
+        Exporte um backup JSON antes, se quiser guardar uma cópia.
       </p>
       <Button
         type="submit"

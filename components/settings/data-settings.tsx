@@ -111,7 +111,6 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [jsonResult, setJsonResult] = useState<string | null>(null);
   const [jsonPending, startJsonTransition] = useTransition();
-  const [resetAck, setResetAck] = useState(false);
   const [resetText, setResetText] = useState("");
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetResult, setResetResult] = useState<string | null>(null);
@@ -585,14 +584,16 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Esta ação é irreversível. Baixe um backup JSON antes de continuar.
-          </p>
-          <Button asChild variant="outline">
-            <a href="/api/export/json" download>
-              <Download className="h-4 w-4" />
-              Baixar backup JSON
+            Esta ação é irreversível. Antes de continuar,{" "}
+            <a
+              href="/api/export/json"
+              download
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              baixe um backup JSON
             </a>
-          </Button>
+            . O backup permite restaurar tudo depois.
+          </p>
 
           <FormError message={resetError} />
           {resetResult && (
@@ -600,15 +601,6 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
               {resetResult}
             </p>
           )}
-
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-            <Checkbox
-              checked={resetAck}
-              onCheckedChange={(checked) => setResetAck(checked === true)}
-              disabled={resetPending}
-            />
-            Entendi que esta ação é irreversível.
-          </label>
 
           <div className="max-w-sm space-y-1">
             <Label htmlFor="reset-confirm" className="text-xs text-muted-foreground">
@@ -620,7 +612,6 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
               onChange={(event) => setResetText(event.target.value)}
               disabled={resetPending}
               autoComplete="off"
-              placeholder="APAGAR"
             />
           </div>
 
@@ -628,9 +619,7 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
             type="button"
             variant="destructive"
             disabled={
-              !resetAck ||
-              resetText.trim().toUpperCase() !== "APAGAR" ||
-              resetPending
+              resetText.trim().toUpperCase() !== "APAGAR" || resetPending
             }
             onClick={() => {
               setResetError(null);
@@ -643,7 +632,6 @@ export function DataSettings({ latestImport }: DataSettingsProps) {
                   setResetError(response.error);
                   return;
                 }
-                setResetAck(false);
                 setResetText("");
                 setResetResult(
                   `${response.count ?? 0} lançamento(s) apagado(s). O espaço está pronto para uma nova importação.`,
