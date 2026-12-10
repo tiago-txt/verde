@@ -206,6 +206,11 @@ export const transactionUpdateSchema = transactionFields
     scope: z.enum(["single", "future", "all"]),
     /** Como destacar um lançamento agrupado. */
     detach: z.enum(["split", "only"]).optional(),
+    /**
+     * Em série fixa, propaga o valor do lançamento editado para as próximas
+     * ocorrências. Sem isso, cada ocorrência mantém o próprio valor.
+     */
+    aplicarValor: z.boolean().optional(),
   })
   .superRefine(refineTransaction);
 

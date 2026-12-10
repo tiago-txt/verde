@@ -1389,6 +1389,101 @@ describe("edição da série: destacar, converter e encerrar", () => {
     expect(byDate(renewed!.id, "2024-06-10")).toBeTruthy();
   });
 
+  it("preserva o valor de cada ocorrência ao editar só o nome e a categoria", async () => {
+    const { recurrenceId } = await createFixedSeries();
+    const january = byDate(recurrenceId, "2024-01-10");
+    const march = byDate(recurrenceId, "2024-03-10");
+
+    // Em março o valor sobe para 200 e passa a valer de março em diante.
+    const raised = await updateTransactionAction(
+      updateInput(march!.id, {
+        data: march!.data,
+        descricao: "Aluguel reajustado",
+        valor: 200_000,
+        pago: march!.pago,
+        repeticao: "fixa",
+        scope: "future",
+      }),
+    );
+    expect(raised.ok).toBe(true);
+
+    // Em janeiro muda só nome/categoria; o valor de janeiro não se propaga.
+    const edited = await updateTransactionAction(
+      updateInput(january!.id, {
+        data: january!.data,
+        descricao: "Aluguel (casa)",
+        valor: january!.valor,
+        pago: january!.pago,
+        repeticao: "fixa",
+        scope: "future",
+      }),
+    );
+    expect(edited.ok).toBe(true);
+
+    expect(byDate(recurrenceId, "2024-01-10")?.valor).toBe(150_000);
+    expect(byDate(recurrenceId, "2024-02-10")?.valor).toBe(150_000);
+    expect(byDate(recurrenceId, "2024-03-10")?.valor).toBe(200_000);
+    expect(byDate(recurrenceId, "2024-04-10")?.valor).toBe(200_000);
+    expect(byDate(recurrenceId, "2024-01-10")?.descricao).toBe(
+      "Aluguel (casa)",
+    );
+    expect(byDate(recurrenceId, "2024-04-10")?.descricao).toBe(
+      "Aluguel (casa)",
+    );
+
+    const recurrence = testDb.db
+      .select()
+      .from(recurrences)
+      .where(eq(recurrences.id, recurrenceId))
+      .get();
+    expect(recurrence?.template).toMatchObject({
+      descricao: "Aluguel (casa)",
+      valor: 200_000,
+    });
+  });
+
+  it("aplica o valor às próximas ocorrências quando solicitado", async () => {
+    const { recurrenceId } = await createFixedSeries();
+    const january = byDate(recurrenceId, "2024-01-10");
+    const march = byDate(recurrenceId, "2024-03-10");
+
+    const raised = await updateTransactionAction(
+      updateInput(march!.id, {
+        data: march!.data,
+        descricao: march!.descricao,
+        valor: 200_000,
+        pago: march!.pago,
+        repeticao: "fixa",
+        scope: "future",
+      }),
+    );
+    expect(raised.ok).toBe(true);
+
+    const edited = await updateTransactionAction(
+      updateInput(january!.id, {
+        data: january!.data,
+        descricao: january!.descricao,
+        valor: january!.valor,
+        pago: january!.pago,
+        repeticao: "fixa",
+        scope: "future",
+        aplicarValor: true,
+      }),
+    );
+    expect(edited.ok).toBe(true);
+
+    expect(byDate(recurrenceId, "2024-01-10")?.valor).toBe(150_000);
+    expect(byDate(recurrenceId, "2024-03-10")?.valor).toBe(150_000);
+    expect(byDate(recurrenceId, "2024-04-10")?.valor).toBe(150_000);
+
+    const recurrence = testDb.db
+      .select()
+      .from(recurrences)
+      .where(eq(recurrences.id, recurrenceId))
+      .get();
+    expect(recurrence?.template.valor).toBe(150_000);
+  });
+
   it("converte as próximas parcelas em série fixa", async () => {    const { groupId } = await createInstallmentSeries();
     const february = testDb.db
       .select()

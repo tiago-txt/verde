@@ -61,7 +61,9 @@ Sem Redis, sem Postgres, sem serviços externos. Tudo em um container.
   inclusive 12 meses à frente; meses curtos e anos bissextos tratados.
 - **Parcelamento** (2–60x): total dividido com resto na primeira parcela ou valor
   por parcela; todas as parcelas geradas na criação.
-- **Edição/exclusão por escopo**: só este, este e os próximos, ou todos.
+- **Edição/exclusão por escopo**: só este, este e os próximos, ou todos. Em
+  série fixa, editar só nome/categoria não muda o valor das próximas
+  ocorrências; a opção de aplicar o valor é perguntada ao salvar.
 - **Orçamentos com ciclo** (`/limite-de-gastos`): envelope por categorias com dia
   de fechamento, valor por ciclo, overrides, vigências e eventos virtuais de
   provisão/sobra no previsto, sem alterar o realizado. A periodicidade padrão é

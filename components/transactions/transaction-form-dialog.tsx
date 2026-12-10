@@ -613,6 +613,8 @@ export function TransactionFormDialog({
   const canChangeDate = true;
   const dateChanged =
     mode === "edit" && Boolean(transaction) && data !== transaction?.data;
+  const valorChanged =
+    mode === "edit" && Boolean(transaction) && valor !== transaction?.valor;
   const invoiceChanged =
     mode === "edit" &&
     Boolean(transaction) &&
@@ -1012,6 +1014,7 @@ export function TransactionFormDialog({
     keepOpen: boolean,
     saveScope: Scope,
     detach?: DetachMode,
+    aplicarValor?: boolean,
   ) {
     const result =
       mode === "edit" && transaction
@@ -1020,6 +1023,7 @@ export function TransactionFormDialog({
             id: transaction.id,
             scope: saveScope,
             detach,
+            aplicarValor,
           })
         : await createTransactionAction(values);
 
@@ -1121,12 +1125,21 @@ export function TransactionFormDialog({
     void save(pending.values, pending.keepOpen, "single", mode);
   }
 
-  function handleSaveScope(choice: Scope) {
+  function handleSaveScope(
+    choice: Scope,
+    options?: { aplicarValor?: boolean },
+  ) {
     const pending = pendingSave;
     setScopePromptOpen(false);
     setPendingSave(null);
     if (!pending) return;
-    void save(pending.values, pending.keepOpen, choice);
+    void save(
+      pending.values,
+      pending.keepOpen,
+      choice,
+      undefined,
+      options?.aplicarValor,
+    );
   }
 
   function setValor(next: number) {
@@ -2917,6 +2930,9 @@ export function TransactionFormDialog({
             mode="edit"
             transaction={transaction}
             scopes={isConversion ? ["future"] : dateScopes}
+            valuePrompt={
+              isKeepFixed && !valorChanged ? { valor } : null
+            }
             note={
               invoiceChanged
                 ? "A fatura desta parcela mudou. As próximas parcelas acompanham; as anteriores não serão alteradas."

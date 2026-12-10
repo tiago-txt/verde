@@ -129,6 +129,13 @@ function splitRecurrenceAround(
     .run();
 }
 
+/** Remove o valor para preservar o valor próprio de cada ocorrência. */
+function omitValue<T extends { valor: number }>(values: T): Omit<T, "valor"> {
+  const next = { ...values };
+  delete (next as Partial<T>).valor;
+  return next;
+}
+
 /** Diferença em meses entre dois meses ISO (YYYY-MM-DD). */
 function monthDeltaBetween(from: string, to: string): number {
   const [fromYear, fromMonth] = from.slice(0, 7).split("-").map(Number);
@@ -794,12 +801,23 @@ export async function updateTransactionAction(
     pago,
     faturaChaveOverride: overrideValue,
   };
+  // Valor não alterado no formulário não deve sobrescrever o valor que cada
+  // ocorrência já tem (ex.: série que passou de 100 para 200 em março). A não
+  // ser que o usuário peça para aplicar o valor às próximas.
+  const keepValues =
+    isFixed &&
+    data.repeticao === "fixa" &&
+    data.scope === "future" &&
+    data.valor === existing.valor &&
+    data.aplicarValor !== true;
   // Ao editar vários lançamentos, preservamos o status de pagamento de cada
   // ocorrência (o usuário pode marcar pago individualmente ou em lote depois).
   const groupedUpdateValues =
     data.scope === "single"
       ? { ...updateValues, pago: isCard ? false : data.pago }
-      : updateValues;
+      : keepValues
+        ? omitValue(updateValues)
+        : updateValues;
 
   let convertedToFixed = false;
   let recreatedFixed = false;
@@ -1378,7 +1396,7 @@ export async function updateTransactionAction(
               ...recurrence.template,
               tipo: data.tipo,
               descricao: data.descricao,
-              valor: data.valor,
+              valor: keepValues ? recurrence.template.valor : data.valor,
               contaId,
               cartaoId,
               contaDestinoId,
@@ -1485,7 +1503,7 @@ export async function updateTransactionAction(
               ...recurrence.template,
               tipo: data.tipo,
               descricao: data.descricao,
-              valor: data.valor,
+              valor: keepValues ? recurrence.template.valor : data.valor,
               contaId,
               cartaoId,
               contaDestinoId,
